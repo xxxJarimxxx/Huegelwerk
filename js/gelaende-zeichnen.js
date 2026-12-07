@@ -1,0 +1,120 @@
+// Hügelwerk – gelaende-zeichnen.js
+// Malt das Gelände einmal Pixel für Pixel in ein unsichtbares Bild (Licht, Grenzen, Strände).
+
+// ---------- Gelände einmal vorzeichnen ----------
+// Das Gelände wird beim Erzeugen der Karte einmal Pixel für Pixel in ein
+// unsichtbares Bild gemalt. Beim Verschieben/Zoomen wird nur dieses Bild
+// gezeigt – das ist schnell, auch auf dem iPad.
+const terrain = document.createElement('canvas');
+terrain.width = WORLD_W; terrain.height = WORLD_H;
+const tctx = terrain.getContext('2d');
+
+// Zufallsmuster für eine leichte „gemalte“ Struktur im Boden
+const GRAIN = new Float32Array(256 * 256);
+for (let i = 0; i < GRAIN.length; i++) GRAIN[i] = Math.random() - 0.5;
+// Weiches, sich wiederholendes Wellenmuster: lässt die Grenzlinien natürlich schwingen
+const WOBBLE = new Float32Array(256 * 256);
+{
+  const G = 16, cell = 256 / G, grid = [];
+  for (let i = 0; i < G * G; i++) grid.push(Math.random() - 0.5);
+  const sm = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const gx = x / cell, gy = y / cell, x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const tx = sm(gx - x0), ty = sm(gy - y0), at = (a, b) => grid[(b % G) * G + (a % G)];
+    const top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx;
+    const bot = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
+    WOBBLE[y * 256 + x] = top + (bot - top) * ty;
+  }
+}
+
+// Licht und Mischfarbe an einem Punkt
+function vertexInfo(x, y) {
+  const h = heights[idx(x, y)];
+  // Mischfarbe: Durchschnitt der angrenzenden Dreiecke -> weiche Übergänge
+  const around = trisAround(x, y).filter(t => t !== WATER);
+  const blend = [0, 0, 0];
+  if (around.length) around.forEach(t => TERRAIN[t].rgb.forEach((c, i) => blend[i] += c / around.length));
+  else WATER_RGB[2].forEach((c, i) => blend[i] = c);
+  const water = WATER_RGB[Math.min(WATER_LEVEL, h)];
+  if (h <= WATER_LEVEL) return { blend, water, light: 1 };
+  // Licht kommt von oben links: Hänge, die nach links/oben schauen, werden heller
+  const dx = dispH(x + 1, y) - dispH(x - 1, y);
+  const o = (y & 1) ? 0 : -1;
+  const dy = (dispH(x + o, y + 1) + dispH(x + o + 1, y + 1)) / 2 - (dispH(x + o, y - 1) + dispH(x + o + 1, y - 1)) / 2;
+  const light = Math.max(0.55, Math.min(1.4, 1 + 0.09 * dx + 0.13 * dy));
+  return { blend, water, light };
+}
+
+function renderTerrain() {
+  const img = tctx.createImageData(WORLD_W, WORLD_H);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] = 29; d[i + 1] = 42; d[i + 2] = 26; d[i + 3] = 255; }
+  const vi = [];
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) vi.push(vertexInfo(x, y));
+
+  // Anteil jeder Geländeart an jedem Punkt (aus den bis zu sechs Dreiecken ringsum)
+  const NT = TERRAIN.length, vw = new Float32Array(MAP_W * MAP_H * NT);
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    const around = trisAround(x, y);
+    for (const t of around) vw[idx(x, y) * NT + t] += 1 / around.length;
+  }
+  const EDGE = 0.06;     // wie breit die Grenzlinie ist
+  const WOB = 0.22;      // wie stark die Grenze schwingt
+
+  // Ein Dreieck malen. Für jedes Pixel wird ausgerechnet, welche Geländeart hier
+  // „am stärksten“ ist (weich gemischt aus den drei Ecken plus etwas Schwingung).
+  // Wo zwei Arten fast gleich stark sind, liegt die Grenze -> dort eine Linie.
+  function tri(verts) {
+    const P = verts.map(([x, y]) => ({ x: px(x, y), y: py(x, y), v: vi[idx(x, y)], i: idx(x, y) * NT }));
+    const minX = Math.max(0, Math.floor(Math.min(P[0].x, P[1].x, P[2].x)));
+    const maxX = Math.min(WORLD_W - 1, Math.ceil(Math.max(P[0].x, P[1].x, P[2].x)));
+    const minY = Math.max(0, Math.floor(Math.min(P[0].y, P[1].y, P[2].y)));
+    const maxY = Math.min(WORLD_H - 1, Math.ceil(Math.max(P[0].y, P[1].y, P[2].y)));
+    const area = (P[1].x - P[0].x) * (P[2].y - P[0].y) - (P[2].x - P[0].x) * (P[1].y - P[0].y);
+    if (Math.abs(area) < 0.01) return;
+    // Welche Geländearten kommen an diesen drei Ecken überhaupt vor?
+    const cand = [];
+    for (let t = 0; t < NT; t++) if (vw[P[0].i + t] + vw[P[1].i + t] + vw[P[2].i + t] > 0) cand.push(t);
+    for (let yy = minY; yy <= maxY; yy++) {
+      for (let xx = minX; xx <= maxX; xx++) {
+        const sx = xx + 0.5, sy = yy + 0.5;
+        const w0 = ((P[1].x - sx) * (P[2].y - sy) - (P[2].x - sx) * (P[1].y - sy)) / area;
+        const w1 = ((P[2].x - sx) * (P[0].y - sy) - (P[0].x - sx) * (P[2].y - sy)) / area;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
+        // stärkste und zweitstärkste Geländeart an diesem Pixel
+        let best = cand[0], bestS = -9, second = -1, secondS = -9;
+        for (const t of cand) {
+          const sc = vw[P[0].i + t] * w0 + vw[P[1].i + t] * w1 + vw[P[2].i + t] * w2
+                   + WOBBLE[((yy + t * 61) & 255) * 256 + ((xx + t * 97) & 255)] * WOB;
+          if (sc > bestS) { second = best; secondS = bestS; best = t; bestS = sc; }
+          else if (sc > secondS) { second = t; secondS = sc; }
+        }
+        const T = TERRAIN[best], isWater = best === WATER;
+        const light = isWater ? 1 : P[0].v.light * w0 + P[1].v.light * w1 + P[2].v.light * w2;
+        const g = isWater ? GRAIN[(yy & 255) * 256 + ((xx >> 3) & 255)]
+                : best === SWAMP ? GRAIN[((yy >> 2) & 255) * 256 + ((xx >> 2) & 255)]
+                : GRAIN[(yy & 255) * 256 + (xx & 255)];
+        let k = light * (1 + g * T.grain);
+        // Grenzlinie: am Wasser hell (Schaum), sonst dunkel
+        let foam = 0;
+        if (second >= 0 && bestS - secondS < EDGE) {
+          if (best === WATER || second === WATER) foam = 0.55; else k *= 0.68;
+        }
+        const o = (yy * WORLD_W + xx) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          let col = isWater ? P[0].v.water[ch] * w0 + P[1].v.water[ch] * w1 + P[2].v.water[ch] * w2 : T.rgb[ch];
+          col = col * k;
+          if (foam) col = col + (245 - col) * foam;
+          d[o + ch] = Math.max(0, Math.min(255, col));
+        }
+      }
+    }
+  }
+  // Von hinten (oben) nach vorne (unten) malen, damit vordere Hügel hintere verdecken
+  for (let y = 0; y < MAP_H - 1; y++) for (let x = 0; x < MAP_W; x++) for (let k = 0; k < 2; k++) {
+    const t = tris[tIdx(x, y, k)];
+    if (t !== 255) tri(triVerts(x, y, k));
+  }
+  tctx.putImageData(img, 0, 0);
+}

@@ -1,0 +1,17 @@
+# Hügelwerk
+
+Ein Aufbauspiel im Browser mit HTML, JavaScript und Canvas, gebaut Abend für Abend.
+
+Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
+
+## Dateien
+- `index.html`: die Seite
+- `css/style.css`: Aussehen von Leiste, Menü und Anzeigen
+- `js/`: der Spielcode, die Übersicht steht oben in `js/daten.js`
+
+## Stand
+- Abend 1: Karte mit Dreiecksraster, Höhen, Geländearten, Kamera
+- Abend 2: Gebäude bauen und abreißen
+- Abend 3: Wegenetz
+- Abend 4: Träger (einer pro Weg von Flagge zu Flagge)
+- Abend 5: Holzfäller, Förster, Sägewerk, Lager

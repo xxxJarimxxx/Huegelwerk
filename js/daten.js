@@ -1,0 +1,122 @@
+// Hügelwerk – daten.js
+// Einstellungen, Geländearten, Gebäude- und Warenarten sowie der ganze Spielzustand.
+
+// =====================================================================
+//  Übersicht der Dateien (werden in dieser Reihenfolge geladen):
+//   daten.js             Einstellungen und Spielzustand (diese Datei)
+//   karte.js             Raster, Höhen, Geländearten, Kartengenerator
+//   gelaende-zeichnen.js Gelände einmal vorzeichnen
+//   gebaeude.js          Bauregeln, bauen, abreißen
+//   wege.js              Wegenetz
+//   traeger.js           Wegabschnitte, Träger, Routen
+//   wirtschaft.js        Bäume, Arbeiter, Produktion, Lager
+//   ansicht.js           Meldungen, Kamera, Zeichnen
+//   steuerung.js         Maus, Finger, Menü
+//   start.js             Spielschleife und Start
+// =====================================================================
+// Die Karte besteht aus PUNKTEN (MAP_W × MAP_H). Jede zweite Reihe ist um
+// eine halbe Breite nach rechts versetzt, so entstehen Dreiecke. Jeder
+// Punkt hat eine Höhe. Später stehen Gebäude, Flaggen und Wege auf Punkten.
+
+// ---------- Einstellungen ----------
+const MAP_W = 96, MAP_H = 96;   // Anzahl Punkte
+const TW = 32;                  // Abstand zweier Punkte waagerecht (Pixel)
+const TH = 16;                  // Abstand zweier Reihen senkrecht (Pixel) – flach = Schrägansicht
+const HSTEP = 5;                // so viele Pixel hebt eine Höhenstufe einen Punkt an
+const MAX_H = 9;
+const WATER_LEVEL = 2;          // Punkte mit Höhe 0–2 liegen unter Wasser
+const MIN_ZOOM = 0.25, MAX_ZOOM = 3;
+const TOP = MAX_H * HSTEP + 8;  // Rand oben, damit hohe Berge nicht abgeschnitten werden
+const WORLD_W = MAP_W * TW + TW, WORLD_H = TOP + MAP_H * TH + 8;
+
+// ---------- Geländearten ----------
+// Jedes DREIECK der Karte hat eine Geländeart – unabhängig von seiner Höhe.
+// build: darf man hier Häuser bauen?  walk: können Figuren hier laufen?
+// mine: liegen hier Bodenschätze für Bergwerke?  (wird ab Abend 2/7 benutzt)
+const WATER = 0, MEADOW = 1, STEPPE = 2, SWAMP = 3, DESERT = 4, MOUNTAIN = 5, SNOW = 6, BEACH = 7;
+const TERRAIN = [
+  { name: 'Wasser',   col: '#3a7cbf', grain: 0.05, build: false, walk: false, mine: false },
+  { name: 'Wiese',    col: '#5ea03e', grain: 0.13, build: true,  walk: true,  mine: false },
+  { name: 'Steppe',   col: '#a6a65a', grain: 0.15, build: true,  walk: true,  mine: false },
+  { name: 'Sumpf',    col: '#4d6a47', grain: 0.22, build: false, walk: true,  mine: false },
+  { name: 'Wüste',    col: '#e3b06a', grain: 0.08, build: false, walk: true,  mine: false },
+  { name: 'Bergland', col: '#8a8178', grain: 0.24, build: false, walk: true,  mine: true  },
+  { name: 'Schnee',   col: '#eeece8', grain: 0.05, build: false, walk: false, mine: false },
+  { name: 'Strand',   col: '#d3bf82', grain: 0.10, build: true,  walk: true,  mine: false }
+];
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+TERRAIN.forEach(t => t.rgb = rgb(t.col));
+// Wasserfarbe nach Tiefe (Höhe 0 = tief, 2 = seicht)
+const WATER_RGB = ['#1d4c86', '#2a63a3', '#3a7cbf'].map(rgb);
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const info = document.getElementById('info');
+
+// ---------- Kartendaten ----------
+let heights = [];   // Höhe je Punkt (0–9)
+let tris = new Uint8Array(MAP_W * MAP_H * 2);  // Geländeart je Dreieck (255 = kein Dreieck)
+let map = [];       // häufigste Geländeart rund um einen Punkt (zur Anzeige)
+let showHeights = false;
+
+// ---------- Gebäude ----------
+// Ein Gebäude steht auf einem Punkt. Unten rechts davor liegt sein Eingang
+// (die Flagge) – dort docken ab Abend 3 die Wege an.
+// Größe: 1 = klein, 2 = mittel, 3 = groß
+const SIZE_NAMES = ['', 'klein', 'mittel', 'groß'];
+const MAX_SLOPE = [0, 3, 2, 1];   // so viele Höhenstufen Unterschied verträgt die Größe
+const BUILDING_TYPES = {
+  woodcutter: { name: 'Holzfällerhaus', size: 1, wall: '#9a6a3a', roof: '#5a3418' },
+  forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26' },
+  sawmill:    { name: 'Sägewerk',       size: 2, wall: '#c49a6c', roof: '#6b4423' },
+  storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a' }
+};
+let buildings = [];                         // { id, type, x, y }
+let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäudes
+let nextId = 1;
+let tool = null;                            // gewählter Gebäudetyp, 'demolish' oder null
+const isBuildTool = () => !!(tool && BUILDING_TYPES[tool]);
+let demolishTarget = 0;                     // id des Gebäudes, das gerade rot markiert ist
+let spots = new Uint8Array(MAP_W * MAP_H);  // größte mögliche Gebäudegröße je Punkt
+
+// ---------- Wege ----------
+// Ein Weg besteht aus Teilstücken von genau einem Feld Länge: jeweils von einem
+// Punkt zu einem Nachbarpunkt. Jeder Punkt, an dem ein Weg liegt, ist ein
+// Wegpunkt (Knoten). Treffen sich dort 3 oder mehr Teilstücke, ist es eine Kreuzung.
+// Flaggen teilen die Wege in Abschnitte; auf jedem Abschnitt arbeitet ein Träger.
+const MAX_ROAD_SLOPE = 2;                    // mehr Höhenunterschied pro Feld ist zu steil
+let roadEdges = new Set();                   // Teilstücke als Zahl (kleinerer Punkt * N + größerer)
+let roadDeg = new Uint8Array(MAP_W * MAP_H); // Anzahl Teilstücke je Punkt
+let flagOwner = new Int32Array(MAP_W * MAP_H); // Gebäude-id, wenn hier der Eingang eines Gebäudes liegt
+let draft = null;                            // Weg, der gerade gezeichnet wird: Liste von Punkt-Indizes
+let preview = null;                          // Vorschau (Maus) vom Ende des Entwurfs bis zum Zeiger
+let roadTarget = null;                       // Teilstücke, die beim Abreißen rot markiert sind
+
+// ---------- Träger und Waren ----------
+// Auf jedem Wegabschnitt (Flagge bis Flagge) arbeitet genau ein Träger. Er wartet in der Mitte, holt
+// eine Ware an einem Ende ab und bringt sie zum anderen Ende. Dort legt er sie
+// ab, und der Träger des nächsten Abschnitts übernimmt.
+let carriers = new Map();   // Wegabschnitt -> Träger { key, sec, u, target, state, good, phase }
+let sections = new Map();   // Wegabschnitte von Flagge zu Flagge: key -> { key, path: [Punkte], len }
+let userFlag = new Uint8Array(MAP_W * MAP_H); // vom Spieler gesetzte Flaggen auf Wegen
+let goods = [];             // Waren { id, node, dest, to, color }   node = liegt an diesem Punkt, to = wird dorthin getragen
+let nextGoodId = 1;
+let netVersion = 0;         // ändert sich, wenn das Wegenetz sich ändert (für die Routenberechnung)
+let delivered = 0;          // angekommene Testwaren
+let sendFrom = null;        // Gebäude, aus dem Testwaren verschickt werden
+
+// ---------- Bäume und Arbeiter ----------
+// tree[i] = 0: kein Baum, 0..1: wachsender Setzling, 1: ausgewachsen (fällbar)
+let tree = new Float32Array(MAP_W * MAP_H);
+let growing = new Set();     // Punkte mit Setzlingen, die noch wachsen
+let reserved = new Set();    // Punkte, zu denen gerade ein Arbeiter unterwegs ist
+let workers = [];            // Arbeiter, die draußen herumlaufen
+const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
+// Warenarten
+const GOODS = {
+  log:   { name: 'Baumstämme', color: '#8b5a2b' },
+  board: { name: 'Bretter',    color: '#e6c88e' },
+  test:  { name: 'Testwaren',  color: '#2c7be8' }
+};
+const idx = (x, y) => y * MAP_W + x;
+const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;

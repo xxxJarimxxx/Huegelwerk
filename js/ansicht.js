@@ -1,0 +1,280 @@
+// Hügelwerk – ansicht.js
+// Meldungen, Kamera (Verschieben/Zoomen) und das Zeichnen von Wegen, Gebäuden, Figuren und Bäumen.
+
+const msgEl = document.getElementById('msg');
+let msgTimer = 0;
+function toast(text, ok) {
+  msgEl.textContent = text; msgEl.className = 'msg show' + (ok ? ' ok' : '');
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => msgEl.className = 'msg' + (ok ? ' ok' : ''), 1800);
+}
+
+// ---------- Kamera ----------
+const cam = { x: 0, y: 0, zoom: 1 };
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  draw();
+}
+function centerCamera() { cam.x = WORLD_W / 2; cam.y = WORLD_H / 2; cam.zoom = 0.8; }
+function clampCamera() {
+  cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, cam.zoom));
+  cam.x = Math.min(WORLD_W, Math.max(0, cam.x));
+  cam.y = Math.min(WORLD_H, Math.max(0, cam.y));
+}
+const screenToWorld = (sx, sy) => ({ x: cam.x + (sx - W / 2) / cam.zoom, y: cam.y + (sy - H / 2) / cam.zoom });
+function zoomAt(sx, sy, factor) {
+  const before = screenToWorld(sx, sy);
+  cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, cam.zoom * factor));
+  const after = screenToWorld(sx, sy);
+  cam.x += before.x - after.x; cam.y += before.y - after.y;
+  clampCamera(); draw();
+}
+
+// Welcher Punkt liegt unter dieser Stelle? (Höhe verschiebt Punkte nach oben,
+// darum prüfen wir mehrere Reihen und nehmen den nächstgelegenen.)
+function pickPoint(wx, wy) {
+  const r0 = Math.floor((wy - TOP) / TH) - 1;
+  const r1 = r0 + Math.ceil(MAX_H * HSTEP / TH) + 3;
+  let best = null, bestD = Infinity;
+  for (let y = Math.max(0, r0); y <= Math.min(MAP_H - 1, r1); y++) {
+    const cx = Math.round((wx - TW / 2 - ((y & 1) ? TW / 2 : 0)) / TW);
+    for (let x = Math.max(0, cx - 1); x <= Math.min(MAP_W - 1, cx + 1); x++) {
+      const dd = (px(x, y) - wx) ** 2 + ((py(x, y) - wy) * 1.6) ** 2;
+      if (dd < bestD) { bestD = dd; best = { x, y }; }
+    }
+  }
+  return bestD < (TW * 0.8) ** 2 ? best : null;
+}
+
+// ---------- Zeichnen ----------
+let hover = null;
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1d2a1a'; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom,
+    dpr * (W / 2 - cam.x * cam.zoom), dpr * (H / 2 - cam.y * cam.zoom));
+  ctx.imageSmoothingEnabled = cam.zoom < 1.5;
+  ctx.drawImage(terrain, 0, 0);
+
+  // Sichtbarer Bereich in Punkten (für Raster und Zahlen)
+  const tl = screenToWorld(0, 0), brc = screenToWorld(W, H);
+  const y0 = Math.max(0, Math.floor((tl.y - TOP) / TH) - 1);
+  const y1 = Math.min(MAP_H - 1, Math.ceil((brc.y - TOP + MAX_H * HSTEP) / TH) + 1);
+  const x0 = Math.max(0, Math.floor(tl.x / TW) - 1), x1 = Math.min(MAP_W - 1, Math.ceil(brc.x / TW) + 1);
+
+  if (showHeights && cam.zoom >= 0.7) {
+    // Dreiecksraster als feine Linien
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1 / cam.zoom;
+    ctx.beginPath();
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      for (const [a, b] of neighbors(x, y).slice(1, 2).concat(neighbors(x, y).slice(4))) {
+        if (!inMap(a, b)) continue;
+        ctx.moveTo(px(x, y), py(x, y)); ctx.lineTo(px(a, b), py(a, b));
+      }
+    }
+    ctx.stroke();
+    // Höhenzahl an jedem Punkt
+    ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const h = heights[idx(x, y)];
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.beginPath(); ctx.arc(px(x, y), py(x, y), 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(h, px(x, y), py(x, y) + 0.5);
+    }
+  }
+  // Bauplätze anzeigen, solange ein Gebäude gewählt ist
+  if (isBuildTool() && cam.zoom >= 0.45) {
+    const need = BUILDING_TYPES[tool].size;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const sz = spots[idx(x, y)];
+      if (sz < need) continue;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.strokeStyle = 'rgba(0,60,0,0.8)'; ctx.lineWidth = 1;
+      const r = 2 + sz * 1.3;
+      ctx.beginPath(); ctx.arc(px(x, y), py(x, y), r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+  // Wege zeichnen: erst ein dunkler Rand, dann der helle Sandweg
+  const vis = (i) => { const [x, y] = P(i); return x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1; };
+  const line = (keys, width, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const k of keys) {
+      const a = Math.floor(k / N), b = k % N;
+      if (!vis(a) && !vis(b)) continue;
+      const [ax, ay] = P(a), [bx, by] = P(b);
+      ctx.moveTo(px(ax, ay), py(ax, ay)); ctx.lineTo(px(bx, by), py(bx, by));
+    }
+    ctx.stroke();
+  };
+  line(roadEdges, 7, 'rgba(70,45,20,0.75)');
+  line(roadEdges, 4.5, '#d8b77a');
+  if (roadTarget) line(roadTarget, 5, '#e0281c');
+  // Flaggen auf Wegen (Kreuzungen, Wegenden, selbst gesetzte) sind gelb; Gebäude-Eingänge zeichnet das Gebäude
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = idx(x, y);
+    if (!isStop(i) || flagOwner[i]) continue;
+    const X = px(x, y), Y = py(x, y);
+    {
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 11); ctx.stroke();
+      ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(X, Y - 11); ctx.lineTo(X + 7, Y - 8.5); ctx.lineTo(X, Y - 6); ctx.fill();
+    }
+  }
+  // Weg im Entwurf (gestrichelt), mit Vorschau bis zur Maus
+  if (draft) {
+    const pts = draft.concat(preview || []);
+    ctx.setLineDash([6, 4]); ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#fff6c0'; ctx.beginPath();
+    pts.forEach((i, k) => { const [x, y] = P(i); k ? ctx.lineTo(px(x, y), py(x, y)) : ctx.moveTo(px(x, y), py(x, y)); });
+    ctx.stroke(); ctx.setLineDash([]);
+    const [sx0, sy0] = P(draft[0]);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px(sx0, sy0), py(sx0, sy0), 7, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Im Wegebau-Modus alle möglichen Startpunkte (Flaggen und Wegpunkte) hervorheben
+  if (tool === 'road' && !draft) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.5;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (isNode(idx(x, y))) {
+      ctx.beginPath(); ctx.arc(px(x, y), py(x, y), 5, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  // Waren, die an Wegpunkten liegen und auf ihren Träger warten
+  const waiting = new Map();
+  for (const g of goods) if (g.node !== null) { if (!waiting.has(g.node)) waiting.set(g.node, []); waiting.get(g.node).push(g); }
+  for (const [node, list] of waiting) {
+    const [x, y] = P(node);
+    if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
+    list.forEach((g, k) => {
+      const ox = -9 + (k % 4) * 4.5, oy = 2 - Math.floor(k / 4) * 4;
+      ctx.fillStyle = g.color; ctx.fillRect(px(x, y) + ox, py(x, y) + oy - 3.5, 4, 3.5);
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(px(x, y) + ox, py(x, y) + oy - 3.5, 4, 3.5);
+    });
+  }
+  // Ausgewähltes Startgebäude für Testwaren markieren
+  if (tool === 'send' && sendFrom) {
+    const b = buildings.find(o => o.id === sendFrom);
+    if (b) { const [fx, fy] = flagOf(b.x, b.y); ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px(fx, fy), py(fx, fy), 9, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  // Gebäude und Träger von hinten nach vorne zeichnen
+  const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNot(hover.x, hover.y, BUILDING_TYPES[tool].size) } : null;
+  const list = buildings.slice();
+  if (ghost) list.push(ghost);
+  const scene = list.map(b => ({ y: py(b.x, b.y), draw: () => drawBuilding(b) }));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = idx(x, y);
+    if (tree[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawTree(i, X, Y) }); }
+  }
+  for (const wk of workers) {
+    if (wk.state !== 'out' && wk.state !== 'work' && wk.state !== 'back') continue;
+    const p = wk.path, k = Math.min(Math.floor(wk.u), p.length - 2), f = wk.u - k;
+    const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
+    let X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
+    if (wk.state === 'work') X -= 6;                                  // steht neben dem Baum
+    scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
+  }
+  for (const c of carriers.values()) {
+    const p = c.sec.path, k = Math.min(Math.floor(c.u), c.sec.len - 1), f = c.u - k;
+    const [ax, ay] = P(p[k]), [bx, by] = P(p[k + 1]);
+    if ((ax < x0 - 1 || ax > x1 + 1 || ay < y0 - 1 || ay > y1 + 1) && (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1)) continue;
+    const X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
+    scene.push({ y: Y, draw: () => drawCarrier(c, X, Y) });
+  }
+  scene.sort((a, b) => a.y - b.y);
+  for (const o of scene) o.draw();
+  // Punkt unter der Maus
+  if (hover) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / cam.zoom;
+    ctx.beginPath(); ctx.arc(px(hover.x, hover.y), py(hover.x, hover.y), 6, 0, Math.PI * 2); ctx.stroke();
+  }
+  info.textContent = `Zoom ${Math.round(cam.zoom * 100)} %` +
+    (hover ? ` · Punkt ${hover.x},${hover.y} · Höhe ${heights[idx(hover.x, hover.y)]} · ` +
+      [...new Set(trisAround(hover.x, hover.y))].map(t => TERRAIN[t].name).join(', ') : '') +
+    (showHeights && cam.zoom < 0.7 ? ' · zum Anzeigen der Höhen hineinzoomen' : '') +
+    (tool === 'send' ? (sendFrom ? ' · Tippe auf das Zielgebäude (mehrmals = mehrere Waren)' : ' · Tippe auf das Gebäude, aus dem die Ware kommt') : '') +
+    ` · ${carriers.size} Träger, ${goods.length} Waren unterwegs` +
+    (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
+    (tool === 'road' ? (draft ? ` · Weg: ${draft.length - 1} Felder – tippe weiter, Ziel ist eine Flagge oder ein Weg` : ' · Tippe auf eine Flagge, um einen Weg zu beginnen') : '');
+}
+// Baum: Stamm und zwei Kronen; Setzlinge sind kleiner
+function drawTree(i, X, Y) {
+  const s = (0.3 + 0.7 * tree[i]) * treeVar(i), dark = (i % 3) === 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X + 2 * s, Y, 6 * s, 2.2 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(X - 1 * s, Y - 7 * s, 2 * s, 7 * s);
+  ctx.fillStyle = dark ? '#24561f' : '#2f6b2a';
+  ctx.beginPath(); ctx.arc(X, Y - 11 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = dark ? '#3b7a2e' : '#4f9a3f';
+  ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
+}
+// Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
+function drawWorker(wk, X, Y) {
+  const moving = wk.state !== 'work';
+  const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
+  drawCarrier(fake, X, Y, wk.kind === 'woodcutter' ? '#9c3d2a' : '#3f7a35');
+  if (wk.state === 'work') {
+    const a = Math.sin(wk.phase) * 0.9;
+    ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(X + 2, Y - 7); ctx.lineTo(X + 2 + Math.cos(a - 0.6) * 6, Y - 7 + Math.sin(a - 0.6) * 6); ctx.stroke();
+  }
+}
+// Träger als kleine Figur: Beine, Körper, Kopf; beim Laufen wippt er
+function drawCarrier(c, X, Y, shirt) {
+  const moving = c.u !== c.target, bob = moving ? Math.abs(Math.sin(c.phase)) * 1.2 : 0;
+  const leg = moving ? Math.sin(c.phase) * 1.6 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y, 3.5, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(X - 0.8, Y - 4 - bob); ctx.lineTo(X - 0.8 - leg, Y); ctx.moveTo(X + 0.8, Y - 4 - bob); ctx.lineTo(X + 0.8 + leg, Y); ctx.stroke();
+  ctx.fillStyle = shirt || '#2f5d9e'; ctx.fillRect(X - 2.2, Y - 8.5 - bob, 4.4, 5);   // Kittel
+  ctx.fillStyle = '#f0c9a0'; ctx.beginPath(); ctx.arc(X, Y - 10.3 - bob, 1.9, 0, Math.PI * 2); ctx.fill();   // Kopf
+  if (c.good) {                                                                        // Ware auf dem Kopf
+    ctx.fillStyle = c.good.color; ctx.fillRect(X - 2.5, Y - 16 - bob, 5, 3.8);
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(X - 2.5, Y - 16 - bob, 5, 3.8);
+  }
+}
+// Platzhalter-Gebäude: ein Kasten mit Dach, darunter die Flagge am Eingang
+function drawBuilding(b) {
+  const T = BUILDING_TYPES[b.type], sz = T.size;
+  const w = HOUSE.w[sz], h = HOUSE.h[sz], roofH = HOUSE.roof[sz];
+  const doom = tool === 'demolish' && b.id === demolishTarget;  // zum Abriss markiert
+  const bx = px(b.x, b.y), by = py(b.x, b.y);
+  ctx.globalAlpha = b.ghost ? 0.6 : 1;
+  // Flagge am Eingang
+  const [fx, fy] = flagOf(b.x, b.y);
+  const fpx = px(fx, fy), fpy = py(fx, fy);
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(fpx, fpy); ctx.lineTo(fpx, fpy - 12); ctx.stroke();
+  ctx.fillStyle = '#c8281e'; ctx.beginPath(); ctx.moveTo(fpx, fpy - 12); ctx.lineTo(fpx + 8, fpy - 9.5); ctx.lineTo(fpx, fpy - 7); ctx.fill();
+  // Schatten
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(bx + 3, by, w * 0.6, 4 + sz, 0, 0, Math.PI * 2); ctx.fill();
+  // Wand und Dach
+  ctx.fillStyle = b.ghost && !b.ok ? '#c33' : T.wall;
+  ctx.fillRect(bx - w / 2, by - h, w, h);
+  ctx.fillStyle = b.ghost && !b.ok ? '#811' : T.roof;
+  ctx.beginPath(); ctx.moveTo(bx - w / 2 - 3, by - h); ctx.lineTo(bx, by - h - roofH); ctx.lineTo(bx + w / 2 + 3, by - h); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
+  ctx.strokeRect(bx - w / 2, by - h, w, h);
+  // Tür
+  ctx.fillStyle = 'rgba(40,20,5,0.8)'; ctx.fillRect(bx - 2.5, by - 7, 5, 7);
+  if (doom) {   // rot einfärben und ein X darüber
+    ctx.fillStyle = 'rgba(220,30,20,0.45)';
+    ctx.fillRect(bx - w / 2 - 3, by - h - roofH, w + 6, h + roofH);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+    const c = by - (h + roofH) / 2, d = Math.min(w, h + roofH) * 0.35;
+    ctx.beginPath(); ctx.moveTo(bx - d, c - d); ctx.lineTo(bx + d, c + d); ctx.moveTo(bx + d, c - d); ctx.lineTo(bx - d, c + d); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function updateHover(sx, sy) {
+  const w = screenToWorld(sx, sy); hover = pickPoint(w.x, w.y);
+  demolishTarget = tool === 'demolish' ? buildingAt(w.x, w.y) : 0;
+  roadTarget = null;
+  if (tool === 'demolish' && !demolishTarget) { const r = roadPointAt(w.x, w.y); if (r >= 0) roadTarget = roadChainAt(r); }
+  // Vorschau des Weges bis zur Maus
+  preview = null;
+  if (tool === 'road' && draft && hover) {
+    const i = idx(hover.x, hover.y), last = draft[draft.length - 1];
+    if (!draft.includes(i)) preview = findPath(last, i, new Set(draft));
+  }
+}

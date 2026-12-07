@@ -1,0 +1,135 @@
+// Hügelwerk – steuerung.js
+// Maus, Finger, Mausrad, Tippen-Aktionen, Baumenü und Knöpfe.
+
+// ---------- Eingabe: Maus, Finger, Mausrad ----------
+const pointers = new Map();
+let pinchDist = 0, pinchMid = null;
+function pos(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function pinchState() {
+  const [a, b] = [...pointers.values()];
+  return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+}
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, pos(e));
+  canvas.classList.add('drag');
+  if (pointers.size === 1) { tapStart = pos(e); tapValid = true; } else tapValid = false;
+  if (pointers.size === 2) { const p = pinchState(); pinchDist = p.dist; pinchMid = p.mid; }
+});
+canvas.addEventListener('pointermove', e => {
+  const p = pos(e);
+  if (!pointers.has(e.pointerId)) {
+    if (e.pointerType === 'mouse') { updateHover(p.x, p.y); draw(); }
+    return;
+  }
+  const last = pointers.get(e.pointerId);
+  pointers.set(e.pointerId, p);
+  if (tapValid && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) > 8) tapValid = false;
+  if (pointers.size === 1) {
+    cam.x -= (p.x - last.x) / cam.zoom; cam.y -= (p.y - last.y) / cam.zoom;
+    clampCamera();
+    if (e.pointerType === 'mouse') updateHover(p.x, p.y);
+    draw();
+  } else if (pointers.size === 2) {
+    const s = pinchState();
+    cam.x -= (s.mid.x - pinchMid.x) / cam.zoom; cam.y -= (s.mid.y - pinchMid.y) / cam.zoom;
+    if (pinchDist > 0) zoomAt(s.mid.x, s.mid.y, s.dist / pinchDist);
+    pinchDist = s.dist; pinchMid = s.mid;
+    clampCamera(); draw();
+  }
+});
+let tapStart = null, tapValid = false;
+// Ein kurzer Klick/Tipp ohne Verschieben = Aktion an dieser Stelle
+function onTap(sx, sy) {
+  const w = screenToWorld(sx, sy);
+  if (!tool) {                                       // Nur ansehen: Infos zum Gebäude
+    const id = buildingAt(w.x, w.y), b = buildings.find(o => o.id === id);
+    if (b) toast(buildingInfo(b), true);
+    return;
+  }
+  if (tool === 'demolish') {
+    // Zuerst das Haus selbst, sonst ein Weg, sonst das Gebäude über Grundfläche/Flagge
+    const pick = pickPoint(w.x, w.y);
+    const front = buildings.slice().sort((a, b) => b.y - a.y || b.x - a.x);
+    const house = front.find(b => { const sz = BUILDING_TYPES[b.type].size, bx = px(b.x, b.y), by = py(b.x, b.y);
+      return w.x >= bx - HOUSE.w[sz] / 2 - 3 && w.x <= bx + HOUSE.w[sz] / 2 + 3 && w.y >= by - HOUSE.h[sz] - HOUSE.roof[sz] && w.y <= by + 4; });
+    const r = roadPointAt(w.x, w.y);
+    if (house) demolish(house.id);
+    else if (r >= 0) removeRoad(roadChainAt(r));
+    else if (pick && occupied[idx(pick.x, pick.y)]) demolish(occupied[idx(pick.x, pick.y)]);
+    else toast('Hier steht nichts zum Abreißen', false);
+    demolishTarget = 0; roadTarget = null;
+    draw(); return;
+  }
+  if (tool === 'send') {
+    const id = buildingAt(w.x, w.y);
+    if (!id) { sendFrom = null; toast('Tippe auf ein Gebäude', false); }
+    else if (!sendFrom || sendFrom === id) { sendFrom = sendFrom === id ? null : id; if (sendFrom) toast('Start gewählt – jetzt auf das Zielgebäude tippen', true); }
+    else sendGood(sendFrom, id);
+    draw(); return;
+  }
+  if (tool === 'flag') {
+    const p = pickPoint(w.x, w.y);
+    if (p) placeFlag(idx(p.x, p.y));
+    draw(); return;
+  }
+  if (tool === 'road') {
+    const p = pickPoint(w.x, w.y);
+    if (p) {
+      let i = idx(p.x, p.y);
+      // Tipp auf ein Haus beginnt/endet an dessen Flagge
+      if (!isNode(i)) { const id = buildingAt(w.x, w.y); const b = buildings.find(o => o.id === id); if (b) i = idx(...flagOf(b.x, b.y)); }
+      roadTap(i);
+    }
+    draw(); return;
+  }
+  const p = pickPoint(w.x, w.y);
+  if (p) placeBuilding(p.x, p.y, tool);
+  draw();
+}
+function endPointer(e) {
+  if (e.type === 'pointerup' && tapValid && pointers.size === 1) { const p = pos(e); onTap(p.x, p.y); }
+  tapValid = false;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchDist = 0;
+  if (pointers.size === 0) canvas.classList.remove('drag');
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hover = null; demolishTarget = 0; draw(); } });
+canvas.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+
+document.getElementById('zin').addEventListener('click', () => zoomAt(W / 2, H / 2, 1.25));
+document.getElementById('zout').addEventListener('click', () => zoomAt(W / 2, H / 2, 0.8));
+const hBtn = document.getElementById('toggleH');
+hBtn.addEventListener('click', () => {
+  showHeights = !showHeights;
+  hBtn.textContent = showHeights ? 'Höhen ausblenden' : 'Höhen zeigen';
+  hBtn.setAttribute('aria-pressed', showHeights);
+  draw();
+});
+document.getElementById('legend').innerHTML =
+  TERRAIN.map(t => `<span><i style="background:${t.col}"></i>${t.name}</span>`).join('');
+// Baumenü aufbauen
+const menu = document.getElementById('menu');
+const tools = [{ key: null, name: 'Nur ansehen', col: null }].concat(
+  Object.entries(BUILDING_TYPES).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.wall })),
+  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' }, { key: 'send', name: 'Testware schicken', col: '#2f5d9e' },
+   { key: 'demolish', name: 'Abreißen', col: '#c8281e' }]);
+menu.insertAdjacentHTML('beforeend', tools.map(t =>
+  `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +
+  (t.col ? `<i style="background:${t.col}"></i>` : '') + `${t.name}` +
+  (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`).join(''));
+function setTool(key) {
+  tool = key || null;
+  demolishTarget = 0; roadTarget = null; draft = null; preview = null; sendFrom = null;
+  menu.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
+  draw();
+}
+menu.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (draft) { draft = null; preview = null; draw(); } else setTool(null);
+});
+document.getElementById('newMap').addEventListener('click', () => { generateMap(); hover = null; centerCamera(); draw(); });
+window.addEventListener('resize', resize);
