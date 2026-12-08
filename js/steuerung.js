@@ -112,21 +112,36 @@ document.getElementById('legend').innerHTML =
   TERRAIN.map(t => `<span><i style="background:${t.col}"></i>${t.name}</span>`).join('');
 // Baumenü aufbauen
 const menu = document.getElementById('menu');
+const menuTools = document.getElementById('menuTools');
+const menuToggle = document.getElementById('menuToggle');
+const menuCurrent = document.getElementById('menuCurrent');
+const smallScreen = () => matchMedia('(max-width:700px),(max-height:560px)').matches;
+function setMenuOpen(open) {
+  menu.classList.toggle('closed', !open);
+  menuToggle.setAttribute('aria-expanded', open);
+}
+menuToggle.addEventListener('click', () => setMenuOpen(menu.classList.contains('closed')));
+setMenuOpen(!smallScreen());   // auf dem Handy startet das Menü zugeklappt
 const tools = [{ key: null, name: 'Nur ansehen', col: null }].concat(
   Object.entries(BUILDING_TYPES).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.wall })),
   [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' }, { key: 'send', name: 'Testware schicken', col: '#2f5d9e' },
    { key: 'demolish', name: 'Abreißen', col: '#c8281e' }]);
-menu.insertAdjacentHTML('beforeend', tools.map(t =>
+menuTools.insertAdjacentHTML('beforeend', tools.map(t =>
   `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +
   (t.col ? `<i style="background:${t.col}"></i>` : '') + `${t.name}` +
   (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`).join(''));
 function setTool(key) {
   tool = key || null;
   demolishTarget = 0; roadTarget = null; draft = null; preview = null; sendFrom = null;
-  menu.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
+  menuTools.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
+  menuCurrent.textContent = tools.find(t => t.key === tool).name;
   draw();
 }
-menu.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); });
+menuTools.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  setTool(b.dataset.tool);
+  if (smallScreen()) setMenuOpen(false);   // auf dem Handy nach der Wahl zuklappen
+});
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (draft) { draft = null; preview = null; draw(); } else setTool(null);

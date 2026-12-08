@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Hügelwerk</title>
-<meta name="claude:search" content="Hügelwerk ist ein selbstgebautes Aufbauspiel im Browser, Stand Abend 5: eine zufällig erzeugte Karte aus Gras, Wasser und Bergen auf einem Dreiecksraster in Schrägansicht, mit Höhenstufen, weich beleuchteten Hügeln und Tälern sowie eigenen Geländearten wie Wiese, Steppe, Sumpf, Wüste, Bergland, Schnee, Strand und Wasser. Man verschiebt die Karte mit Maus oder Finger, zoomt mit Mausrad oder zwei Fingern und setzt aus einem Baumenü Holzfällerhaus und Lagerhaus auf freie Bauplätze oder reißt sie im Abriss-Modus wieder ab. Wege verbinden die Gebäude-Eingänge, verzweigen und kreuzen sich und meiden steile Hänge. Auf jedem Weg von Flagge zu Flagge trägt eine kleine Trägerfigur Waren weiter; zusätzliche Flaggen teilen lange Wege. Holzfäller fällen Bäume, Förster pflanzen nach, das Sägewerk macht Bretter, und eine Lageranzeige zählt die Waren. Ein Wirtschaftssimulations-Prototyp im Stil klassischer Aufbauspiele.">
+<meta name="claude:search" content="Hügelwerk ist ein selbstgebautes Aufbauspiel im Browser, Stand Abend 5 (+ einklappbares Baumenü): eine zufällig erzeugte Karte aus Gras, Wasser und Bergen auf einem Dreiecksraster in Schrägansicht, mit Höhenstufen, weich beleuchteten Hügeln und Tälern sowie eigenen Geländearten wie Wiese, Steppe, Sumpf, Wüste, Bergland, Schnee, Strand und Wasser. Man verschiebt die Karte mit Maus oder Finger, zoomt mit Mausrad oder zwei Fingern und setzt aus einem Baumenü Holzfällerhaus und Lagerhaus auf freie Bauplätze oder reißt sie im Abriss-Modus wieder ab. Wege verbinden die Gebäude-Eingänge, verzweigen und kreuzen sich und meiden steile Hänge. Auf jedem Weg von Flagge zu Flagge trägt eine kleine Trägerfigur Waren weiter; zusätzliche Flaggen teilen lange Wege. Holzfäller fällen Bäume, Förster pflanzen nach, das Sägewerk macht Bretter, und eine Lageranzeige zählt die Waren. Ein Wirtschaftssimulations-Prototyp im Stil klassischer Aufbauspiele.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
@@ -22,7 +22,11 @@
   <button id="zout" type="button" aria-label="Herauszoomen">−</button>
 </div>
 <div class="info" id="info"></div>
-<div class="menu" id="menu" role="toolbar" aria-label="Baumenü"><h2>Bauen</h2></div>
+<div class="menu" id="menu">
+  <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="true" aria-controls="menuTools">
+    <span>Bauen</span> <small id="menuCurrent">Nur ansehen</small> <b aria-hidden="true">▼</b></button>
+  <div class="menu-tools" id="menuTools" role="toolbar" aria-label="Baumenü"></div>
+</div>
 <div class="msg" id="msg" role="status"></div>
 <div class="stock" id="stock" aria-live="polite"></div>
 
