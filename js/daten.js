@@ -71,10 +71,15 @@ const BUILDING_TYPES = {
   forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26', radius: 6, area: [120, 240, 90], cost: { board: 2, stone: 1 } },
   sawmill:    { name: 'Sägewerk',       size: 2, wall: '#c49a6c', roof: '#6b4423', cost: { board: 3, stone: 2 } },
   quarry:     { name: 'Steinbruch',     size: 1, wall: '#9a958c', roof: '#4f4a44', radius: 8, area: [215, 215, 225], cost: { board: 3 } },
+  // Bergwerke: nur auf Bergland, wo der Geologe den passenden Rohstoff gefunden hat; brauchen Nahrung
+  mineCoal:    { name: 'Kohlebergwerk',   size: 1, wall: '#77716a', roof: '#2b2926', ore: 1, good: 'coal',    cost: { board: 3, stone: 1 } },
+  mineIron:    { name: 'Eisenbergwerk',   size: 1, wall: '#77716a', roof: '#8a3b22', ore: 2, good: 'ironore', cost: { board: 3, stone: 1 } },
+  mineGold:    { name: 'Goldbergwerk',    size: 1, wall: '#77716a', roof: '#c9a227', ore: 3, good: 'gold',    cost: { board: 3, stone: 1 } },
+  mineGranite: { name: 'Granitbergwerk',  size: 1, wall: '#77716a', roof: '#b9b5ad', ore: 4, good: 'stone',   cost: { board: 3, stone: 1 } },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
-const START_STOCK = { board: 30, stone: 20 };   // Vorrat im Hauptlager zu Spielbeginn
+const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4 };   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
 const BUILD_TIME_PER_UNIT = 3;                  // Sekunden Bauzeit je geliefertem Material
 let buildings = [];                         // { id, type, x, y, stock, input, site } – site: Baustelle oder null
 let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäudes
@@ -117,12 +122,29 @@ let reserved = new Set();    // Punkte, zu denen gerade ein Arbeiter unterwegs i
 let workers = [];            // Arbeiter, die draußen herumlaufen
 // rock[i] = so viele Steine stecken noch im Felsen an diesem Punkt (0 = kein Felsen)
 let rock = new Uint8Array(MAP_W * MAP_H);
+// Bodenschätze im Bergland: ore[i] = 0 nichts, 1 Kohle, 2 Eisenerz, 3 Gold, 4 Granit; oreAmt[i] = wie viel noch drin ist
+const ORES = [
+  { name: 'nichts',   col: '#ffffff' },
+  { name: 'Kohle',    col: '#1e1e1e' },
+  { name: 'Eisenerz', col: '#b5502c' },
+  { name: 'Gold',     col: '#f2c230' },
+  { name: 'Granit',   col: '#7d8794' }
+];
+let ore = new Uint8Array(MAP_W * MAP_H), oreAmt = new Uint8Array(MAP_W * MAP_H);
+let known = new Uint8Array(MAP_W * MAP_H);   // 1 = vom Geologen erkundet (Schild steht dort)
+const FOODS = ['bread', 'fish', 'meat'];
 const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
 // Warenarten
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },
   board: { name: 'Bretter',    color: '#e6c88e' },
-  stone: { name: 'Steine',     color: '#a3a3a3' }
+  stone: { name: 'Steine',     color: '#a3a3a3' },
+  coal:    { name: 'Kohle',      color: '#2b2b2b' },
+  ironore: { name: 'Eisenerz',   color: '#9a4b2e' },
+  gold:    { name: 'Gold',       color: '#e8c234' },
+  bread:   { name: 'Brot',       color: '#c98a3c' },
+  fish:    { name: 'Fisch',      color: '#86b8cc' },
+  meat:    { name: 'Fleisch',    color: '#b5473a' }
 };
 const idx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;

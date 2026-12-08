@@ -18,3 +18,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Zwischendurch: Baumenü einklappbar, Arbeitsbereiche beim Antippen, Lageranzeige unter der Leiste
 - Abend 6: Baustellen mit Material, Bauarbeiter, Hauptlager mit Startvorrat, Fortschrittsbalken
 - Abend 7, Teil 1: Felsen auf der Karte und Steinbruch
+- Abend 7, Teil 2: Rohstoffe im Berg, Geologe, Bergwerke für Kohle, Eisenerz, Gold und Granit (brauchen Nahrung; Startvorrat im Hauptlager)

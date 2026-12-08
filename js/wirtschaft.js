@@ -60,6 +60,23 @@ function rocksNearHQ(seed) {
   const c = ring[Math.floor(rnd() * ring.length)];
   for (const n of [c, ...nbIdx(c)]) if (rockGround(n) && !nbIdx(n).some(m => occupied[m]) && rnd() < 0.75) rock[n] = 4 + Math.floor(rnd() * 5);
 }
+// ---------- Wirtschaft: Bodenschätze ----------
+// Nur im Bergland (alle 6 Dreiecke rund um den Punkt). Jede Rohstoffart liegt in eigenen Adern.
+const mineGround = i => { const a = trisAround(...P(i)); return a.length === 6 && a.every(t => TERRAIN[t].mine); };
+function placeOres(seed) {
+  ore.fill(0); oreAmt.fill(0);
+  const fs = [1, 2, 3, 4].map(k => makeNoise(seed + 300 + k * 17, 9));
+  const weight = [0, 1.0, 0.95, 0.82, 0.92];             // Gold ist am seltensten
+  let s2 = seed + 77;
+  const rnd = () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < N; i++) {
+    if (!mineGround(i)) continue;
+    const [x, y] = P(i), u = x / MAP_W, v = y / MAP_H;
+    let best = 0, bestV = 0.6;
+    for (let k = 1; k <= 4; k++) { const val = fs[k - 1](u, v) * weight[k]; if (val > bestV) { bestV = val; best = k; } }
+    if (best) { ore[i] = best; oreAmt[i] = 10 + Math.floor(rnd() * 11); }
+  }
+}
 // Leichte Größenunterschiede je Baum (immer gleich für denselben Punkt)
 const treeVar = i => 0.85 + ((i * 2654435761) >>> 0) % 1000 / 1000 * 0.35;
 
@@ -102,6 +119,7 @@ const isStore = b => (b.type === 'storehouse' || b.type === 'hq') && !b.site;
 const siteMissing = (b, type) => b.site ? (BUILDING_TYPES[b.type].cost[type] || 0) - (b.site.have[type] || 0) - inbound(b, type) : 0;
 // Wer nimmt diese Ware? Zuerst Baustellen, dann Verarbeiter, die noch Platz haben, sonst das nächste Lager.
 const NEEDS = { sawmill: { log: 4 } };       // Gebäude: Ware -> wie viele höchstens im Vorrat
+for (const k in BUILDING_TYPES) if (BUILDING_TYPES[k].ore) NEEDS[k] = { bread: 1, fish: 1, meat: 1 };   // Bergwerke: Nahrung
 function chooseDest(type, from) {
   let best = null, bestD = Infinity;
   for (const pass of ['site', 'use', 'store']) {
@@ -140,7 +158,19 @@ function dispatch() {
     if (!valid) g.dest = chooseDest(g.type, g.node);
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
   }
-  for (const b of buildings) if (b.site) supplySite(b);
+  for (const b of buildings) if (b.site) supplySite(b); else if (NEEDS[b.type]) supplyNeeds(b);
+}
+// Verarbeiter und Bergwerke holen sich, was ihnen fehlt, auch aus dem Lager
+function supplyNeeds(b) {
+  const fl = flagIdx(b), need = NEEDS[b.type];
+  if (!roadDeg[fl]) return;
+  for (const type in need) {
+    if ((b.input[type] || 0) + inbound(b, type) >= need[type]) continue;
+    const s = nearestStore(fl, type);
+    if (!s) continue;
+    s.stock[type]--;
+    goods.push({ id: nextGoodId++, type, node: flagIdx(s), dest: fl, to: null, taken: false, color: GOODS[type].color });
+  }
 }
 
 // ---------- Baustellen ----------
@@ -283,6 +313,8 @@ function updateBuilding(b, dt) {
       b.status = b.site.progress > 0 ? 'wird gebaut' : have < need ? 'wartet auf Baumaterial' : 'wartet auf den Bauarbeiter';
     return;
   }
+  const T = BUILDING_TYPES[b.type];
+  if (T.ore) return updateMine(b, T, dt);
   if (b.type !== 'sawmill') return;
   if (b.busy) {
     b.timer -= dt;
@@ -293,12 +325,63 @@ function updateBuilding(b, dt) {
   if ((b.input.log || 0) > 0) { b.input.log--; b.busy = true; b.timer = 5; b.status = 'sägt Bretter'; }
   else b.status = 'wartet auf Baumstämme';
 }
+// Bergwerk: Jede Mahlzeit (Brot, Fisch oder Fleisch) gibt Kraft für eine Ladung Rohstoff
+function updateMine(b, T, dt) {
+  const i = idx(b.x, b.y);
+  if (b.busy) {
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    if (goodsAt(flagIdx(b)) >= 6) { b.status = `wartet: vor der Tür liegt zu viel ${GOODS[T.good].name}`; return; }
+    produce(b, T.good); b.busy = false;
+    if (oreAmt[i] > 0) oreAmt[i]--;
+  }
+  if (!oreAmt[i]) { b.status = 'erschöpft – hier ist nichts mehr zu holen'; return; }
+  const food = FOODS.find(f => (b.input[f] || 0) > 0);
+  if (!food) { b.status = 'wartet auf Nahrung (Brot, Fisch oder Fleisch) – ohne Essen arbeiten die Bergleute nicht'; return; }
+  b.input[food]--; b.busy = true; b.timer = 8; b.status = `fördert ${GOODS[T.good].name} (noch ${oreAmt[i]} im Berg)`;
+}
+
+// ---------- Geologe ----------
+// Er geht über die Wege zu einer Flagge, untersucht ringsum bis zu 8 Stellen im Bergland
+// und stellt dort Schilder auf. Danach geht er zurück ins Lager.
+function sendGeologist(i) {
+  if (!isStop(i)) { toast('Tippe auf eine Flagge – am besten am Fuß der Berge', false); return; }
+  const s = nearestStore(i);
+  if (!s) { toast('Diese Flagge ist über die Wege mit keinem Lager verbunden', false); return; }
+  const road = s ? roadPath(flagIdx(s), i) : null;
+  if (!road) return;
+  const nearMountain = (() => { let n = 0; walkTo(i, 5, j => { if (mineGround(j)) n++; return false; }); return n; })();
+  if (!nearMountain) { toast('In der Nähe dieser Flagge gibt es kein Bergland', false); return; }
+  workers.push({ kind: 'geologist', state: 'toSite', road, path: road, u: 0, phase: 0, timer: 0, base: i, left: 8 });
+  toast('Ein Geologe ist unterwegs', true);
+}
+function updateGeologist(wk, dt) {
+  if (wk.state === 'toSite') {
+    if (walk(wk, dt, false)) { wk.state = 'pick'; wk.path = [wk.base, wk.base]; wk.u = 0; }
+  } else if (wk.state === 'pick') {
+    const path = wk.left > 0 ? walkTo(wk.base, 5, j => mineGround(j) && !known[j] && !reserved.has(j) && !occupied[j]) : null;
+    if (!path) { wk.state = 'leave'; wk.path = wk.road; wk.u = wk.road.length - 1; return; }
+    wk.left--; wk.path = [wk.base, ...path]; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
+    wk.state = 'out';
+  } else if (wk.state === 'out') {
+    if (walk(wk, dt, false)) { wk.state = 'work'; wk.timer = 3; }
+  } else if (wk.state === 'work') {
+    wk.timer -= dt; wk.phase += dt * 8;
+    if (wk.timer > 0) return;
+    known[wk.goal] = 1; reserved.delete(wk.goal);
+    wk.state = 'back';
+  } else if (wk.state === 'back') {
+    if (walk(wk, dt, true)) { wk.state = 'pick'; wk.path = [wk.base, wk.base]; wk.u = 0; }
+  } else if (wk.state === 'leave') {
+    if (walk(wk, dt, true)) wk.gone = true;
+  }
+}
 function updateEconomy(dt) {
   for (const i of growing) {                                   // Setzlinge wachsen
     tree[i] = Math.min(1, tree[i] + dt / TREE_GROW_TIME);
     if (tree[i] >= 1) growing.delete(i);
   }
-  for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : updateWorker(wk, dt);
+  for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : wk.kind === 'geologist' ? updateGeologist(wk, dt) : updateWorker(wk, dt);
   if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
   dispatchTimer -= dt;
@@ -311,7 +394,7 @@ function updateStock() {
   for (const b of buildings) if (isStore(b)) for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
   const houses = buildings.filter(isStore).length;
   stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
-    ['log', 'board', 'stone'].map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('');
+    Object.keys(GOODS).filter(k => ['log', 'board', 'stone'].includes(k) || total[k]).map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('');
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)
 function buildingInfo(b) {
@@ -323,6 +406,7 @@ function buildingInfo(b) {
     return t;
   }
   if (isStore(b)) t += ': ' + (Object.keys(b.stock).map(k => `${b.stock[k]} ${GOODS[k].name}`).join(', ') || 'noch leer');
+  else if (T.ore) t += `: ${b.status || 'wartet'}` + (FOODS.some(f => b.input[f]) ? ` · Vorrat: ${FOODS.filter(f => b.input[f]).map(f => GOODS[f].name).join(', ')}` : '');
   else if (b.type === 'sawmill') t += `: ${b.input.log || 0} Stämme im Vorrat, ${b.status}`;
   else t += ': ' + (b.status || 'ruht sich kurz aus');
   if (!roadDeg[flagIdx(b)]) t += ' – nicht an einen Weg angeschlossen!';

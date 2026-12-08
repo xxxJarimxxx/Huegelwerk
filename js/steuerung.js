@@ -63,6 +63,15 @@ function onTap(sx, sy) {
     demolishTarget = 0; roadTarget = null;
     draw(); return;
   }
+  if (tool === 'geologist') {
+    const p = pickPoint(w.x, w.y);
+    if (p) {
+      let i = idx(p.x, p.y);
+      if (!isStop(i)) { const b = buildings.find(o => o.id === buildingAt(w.x, w.y)); if (b) i = flagIdx(b); }
+      sendGeologist(i);
+    }
+    draw(); return;
+  }
   if (tool === 'flag') {
     const p = pickPoint(w.x, w.y);
     if (p) placeFlag(idx(p.x, p.y));
@@ -118,8 +127,8 @@ function setMenuOpen(open) {
 menuToggle.addEventListener('click', () => setMenuOpen(menu.classList.contains('closed')));
 setMenuOpen(!smallScreen());   // auf dem Handy startet das Menü zugeklappt
 const tools = [{ key: null, name: 'Nur ansehen', col: null }].concat(
-  Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.wall })),
-  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' },
+  Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.ore ? T.roof : T.wall })),
+  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' }, { key: 'geologist', name: 'Geologe schicken', col: '#7a4fa0' },
    { key: 'demolish', name: 'Abreißen', col: '#c8281e' }]);
 menuTools.insertAdjacentHTML('beforeend', tools.map(t =>
   `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +

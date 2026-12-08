@@ -116,9 +116,9 @@ function draw() {
   }
   // Bauplätze anzeigen, solange ein Gebäude gewählt ist
   if (isBuildTool() && cam.zoom >= 0.45) {
-    const need = BUILDING_TYPES[tool].size;
+    const need = BUILDING_TYPES[tool].size, oreType = BUILDING_TYPES[tool].ore;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const sz = spots[idx(x, y)];
+      const sz = oreType ? (known[idx(x, y)] && !whyNot(x, y, 1, oreType) ? 1 : 0) : spots[idx(x, y)];
       if (sz < need) continue;
       ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.strokeStyle = 'rgba(0,60,0,0.8)'; ctx.lineWidth = 1;
       const r = 2 + sz * 1.3;
@@ -182,7 +182,7 @@ function draw() {
     });
   }
   // Gebäude und Träger von hinten nach vorne zeichnen
-  const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNot(hover.x, hover.y, BUILDING_TYPES[tool].size) } : null;
+  const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNotType(hover.x, hover.y, tool) } : null;
   const list = buildings.slice();
   if (ghost) list.push(ghost);
   const scene = list.map(b => ({ y: py(b.x, b.y), draw: () => drawBuilding(b) }));
@@ -190,9 +190,10 @@ function draw() {
     const i = idx(x, y);
     if (tree[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawTree(i, X, Y) }); }
     if (rock[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawRock(i, X, Y) }); }
+    if (known[i] && !occupied[i]) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawMarker(i, X, Y) }); }
   }
   for (const wk of workers) {
-    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave'].includes(wk.state)) continue;
+    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick'].includes(wk.state)) continue;
     const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
     const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
     const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
@@ -221,7 +222,17 @@ function draw() {
     (showHeights && cam.zoom < 0.7 ? ' · zum Anzeigen der Höhen hineinzoomen' : '') +
     ` · ${carriers.size} Träger, ${goods.length} Waren unterwegs` +
     (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
+    (tool === 'geologist' ? ' · Tippe auf eine Flagge am Berg · Schilder: schwarz Kohle, rot Eisenerz, gelb Gold, blaugrau Granit, weiß nichts' : '') +
+    (isBuildTool() && BUILDING_TYPES[tool].ore ? ' · Bergwerke nur dort, wo ein passendes Schild des Geologen steht' : '') +
     (tool === 'road' ? (draft ? ` · Weg: ${draft.length - 1} Felder – tippe weiter, Ziel ist eine Flagge oder ein Weg` : ' · Tippe auf eine Flagge, um einen Weg zu beginnen') : '');
+}
+// Schild des Geologen: Pfahl mit Farbtafel (weiß = nichts gefunden), Größe nach Menge
+function drawMarker(i, X, Y) {
+  const o = oreAmt[i] ? ore[i] : 0, big = o ? 1 + oreAmt[i] / 25 : 0.8;
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 10 * big); ctx.stroke();
+  ctx.fillStyle = ORES[o].col; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.8;
+  ctx.fillRect(X - 3.5 * big, Y - 14 * big, 7 * big, 5 * big); ctx.strokeRect(X - 3.5 * big, Y - 14 * big, 7 * big, 5 * big);
 }
 // Felsen: zwei, drei graue Brocken; je weniger Steine übrig sind, desto kleiner
 function drawRock(i, X, Y) {
@@ -252,7 +263,7 @@ function drawTree(i, X, Y) {
   ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
 }
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
-const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78' };
+const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0' };
 function drawWorker(wk, X, Y) {
   const moving = !['work', 'wait', 'build'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
@@ -360,8 +371,11 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
   ctx.beginPath(); ctx.moveTo(bx - w / 2 - 3, by - h); ctx.lineTo(bx, by - h - roofH); ctx.lineTo(bx + w / 2 + 3, by - h); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
   ctx.strokeRect(bx - w / 2, by - h, w, h);
-  // Tür
-  ctx.fillStyle = 'rgba(40,20,5,0.8)'; ctx.fillRect(bx - 2.5, by - 7, 5, 7);
+  // Tür (beim Bergwerk ein Stollen mit Holzrahmen)
+  if (T.ore) {
+    ctx.fillStyle = '#5a3a1e'; ctx.fillRect(bx - 5, by - 10, 10, 10);
+    ctx.fillStyle = '#120c08'; ctx.fillRect(bx - 3.5, by - 8.5, 7, 8.5);
+  } else { ctx.fillStyle = 'rgba(40,20,5,0.8)'; ctx.fillRect(bx - 2.5, by - 7, 5, 7); }
   if (b.type === 'hq') {                                               // Wimpel auf dem Hauptlager
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx, by - h - roofH); ctx.lineTo(bx, by - h - roofH - 10); ctx.stroke();

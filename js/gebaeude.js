@@ -13,14 +13,20 @@ function footprint(x, y, size) {
 }
 const flagOf = (x, y) => nb(x, y, 5);
 // Prüft, ob ein Gebäude der Größe hier stehen darf. Liefert '' (ja) oder den Grund (nein).
-function whyNot(x, y, size) {
+function whyNot(x, y, size, oreType) {
   const pts = footprint(x, y, size), flag = flagOf(x, y);
   for (const [a, b] of [...pts, flag]) if (!inMap(a, b)) return 'Zu nah am Kartenrand';
   for (const [a, b] of [...pts, flag]) if (occupied[idx(a, b)]) return 'Hier steht schon etwas';
   for (const [a, b] of pts) if (roadDeg[idx(a, b)]) return 'Hier verläuft ein Weg';
   for (const [a, b] of [...pts, flag]) if (tree[idx(a, b)] > 0) return 'Hier stehen Bäume im Weg';
   for (const [a, b] of [...pts, flag]) if (rock[idx(a, b)] > 0) return 'Hier liegen Felsen im Weg';
-  for (const [a, b] of pts) for (const t of trisAround(a, b))
+  if (oreType) {                                     // Bergwerk: nur im Bergland und nur auf dem passenden Rohstoff
+    for (const [a, b] of pts) for (const t of trisAround(a, b))
+      if (!TERRAIN[t].mine) return 'Bergwerke gehören ins Bergland';
+    const i = idx(x, y);
+    if (!known[i]) return 'Hier wurde noch nicht erkundet – schick zuerst einen Geologen';
+    if (ore[i] !== oreType || !oreAmt[i]) return `Hier hat der Geologe ${['', 'keine', 'kein', 'kein', 'keinen'][oreType]} ${ORES[oreType].name} gefunden`;
+  } else for (const [a, b] of pts) for (const t of trisAround(a, b))
     if (!TERRAIN[t].build) return `Auf ${TERRAIN[t].name} kann man nicht bauen`;
   if (heights[idx(...flag)] <= WATER_LEVEL || !trisAround(...flag).some(t => TERRAIN[t].walk)) return 'Der Eingang wäre nicht erreichbar';
   const h0 = heights[idx(x, y)];
@@ -28,6 +34,7 @@ function whyNot(x, y, size) {
     if (inMap(c, d) && Math.abs(heights[idx(c, d)] - h0) > MAX_SLOPE[size]) return 'Zu steil für ein ' + SIZE_NAMES[size] + 'es Gebäude';
   return '';
 }
+const whyNotType = (x, y, type) => whyNot(x, y, BUILDING_TYPES[type].size, BUILDING_TYPES[type].ore);
 // Für jeden Punkt die größte Gebäudegröße, die dort passt (für die Bauplatz-Anzeige)
 function computeSpots() {
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
@@ -73,7 +80,7 @@ function buildingAt(wx, wy) {
   return p ? occupied[idx(p.x, p.y)] : 0;
 }
 function placeBuilding(x, y, type) {
-  const T = BUILDING_TYPES[type], reason = whyNot(x, y, T.size);
+  const T = BUILDING_TYPES[type], reason = whyNotType(x, y, type);
   if (reason) { toast(reason, false); return; }
   const id = nextId++;
   // Neue Gebäude beginnen als Baustelle: Material wird geliefert, dann baut der Bauarbeiter

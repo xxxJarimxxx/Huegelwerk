@@ -152,5 +152,6 @@ function generateMap() {
   computeSpots();
   placeHQ();
   rocksNearHQ(seed);
+  placeOres(seed); known.fill(0);
   computeSpots();
 }
