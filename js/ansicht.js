@@ -224,7 +224,7 @@ function draw() {
     (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
     (tool === 'geologist' ? ' · Tippe auf eine Flagge am Berg · Schilder: schwarz Kohle, rot Eisenerz, gelb Gold, blaugrau Granit, weiß nichts' : '') +
     (isBuildTool() && BUILDING_TYPES[tool].ore ? ' · Bergwerke nur dort, wo ein passendes Schild des Geologen steht' : '') +
-    (tool === 'road' ? (draft ? ` · Weg: ${draft.length - 1} Felder – tippe weiter, Ziel ist eine Flagge oder ein Weg` : ' · Tippe auf eine Flagge, um einen Weg zu beginnen') : '');
+    (tool === 'road' ? (draft ? ` · Weg: ${draft.length - 1} Felder – tippe weiter bis zu einer Flagge oder einem Weg – oder tippe noch einmal aufs Ende, um dort mit einer Flagge aufzuhören` : ' · Tippe auf eine Flagge, um einen Weg zu beginnen') : '');
 }
 // Schild des Geologen: Pfahl mit Farbtafel (weiß = nichts gefunden), Größe nach Menge
 function drawMarker(i, X, Y) {

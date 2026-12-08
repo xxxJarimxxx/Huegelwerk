@@ -63,6 +63,9 @@ function roadTap(i) {
   }
   const at = draft.indexOf(i);
   if (at === 0) { draft = null; preview = null; toast('Weg abgebrochen', false); return; }
+  if (at > 0 && at === draft.length - 1) {                      // noch einmal aufs Ende: Weg endet hier mit einer Flagge
+    commitRoad(); toast('Weg gebaut – am Ende steht jetzt eine Flagge', true); return;
+  }
   if (at > 0) { draft = draft.slice(0, at + 1); return; }      // zurück bis zu diesem Punkt
   const last = draft[draft.length - 1];
   const path = findPath(last, i, new Set(draft));
