@@ -68,7 +68,9 @@ function onTap(sx, sy) {
     if (p) {
       let i = idx(p.x, p.y);
       if (!isStop(i)) { const b = buildings.find(o => o.id === buildingAt(w.x, w.y)); if (b) i = flagIdx(b); }
-      sendGeologist(i);
+      if (!isStop(i)) { geoPreview = -1; toast('Tippe auf eine Flagge – am besten am Fuß der Berge', false); }
+      else if (geoPreview === i) { sendGeologist(i); geoPreview = -1; }     // zweiter Tipp: losschicken
+      else { geoPreview = i; toast('Das ist der Suchbereich – noch einmal tippen, um den Geologen zu schicken', true); }
     }
     draw(); return;
   }
@@ -153,7 +155,7 @@ function renderMenu() {
 renderMenu();
 function setTool(key) {
   tool = key || null;
-  demolishTarget = 0; roadTarget = null; draft = null; preview = null; selected = 0;
+  demolishTarget = 0; roadTarget = null; draft = null; preview = null; selected = 0; geoPreview = -1;
   const t = tools.find(t => t.key === tool);
   if (t.group && t.group !== menuGroup) { menuGroup = t.group; renderMenu(); }
   menuTools.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));

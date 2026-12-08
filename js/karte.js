@@ -147,7 +147,7 @@ function generateMap() {
   renderTerrain();
   buildings = []; occupied.fill(0); flagOwner.fill(0);
   roadEdges = new Set(); roadDeg.fill(0); draft = null; preview = null;
-  carriers = new Map(); sections = new Map(); userFlag.fill(0); goods = []; netVersion++;
+  carriers = new Map(); sections = new Map(); userFlag.fill(0); goods = []; netVersion++; geoPreview = -1;
   workers = []; reserved.clear(); placeTrees(seed); placeRocks(seed);
   computeSpots();
   placeHQ();

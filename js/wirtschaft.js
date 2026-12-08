@@ -342,6 +342,12 @@ function updateMine(b, T, dt) {
 }
 
 // ---------- Geologe ----------
+// Suchbereich: alle Punkte, die er von der Flagge aus in GEO_RADIUS Schritten erreicht
+function geoArea(i) {
+  const area = new Set([i]);
+  walkTo(i, GEO_RADIUS, j => { area.add(j); return false; });
+  return area;
+}
 // Er geht über die Wege zu einer Flagge, untersucht ringsum bis zu 8 Stellen im Bergland
 // und stellt dort Schilder auf. Danach geht er zurück ins Lager.
 function sendGeologist(i) {
@@ -350,7 +356,7 @@ function sendGeologist(i) {
   if (!s) { toast('Diese Flagge ist über die Wege mit keinem Lager verbunden', false); return; }
   const road = s ? roadPath(flagIdx(s), i) : null;
   if (!road) return;
-  const nearMountain = (() => { let n = 0; walkTo(i, 5, j => { if (mineGround(j)) n++; return false; }); return n; })();
+  const nearMountain = (() => { let n = 0; walkTo(i, GEO_RADIUS, j => { if (mineGround(j)) n++; return false; }); return n; })();
   if (!nearMountain) { toast('In der Nähe dieser Flagge gibt es kein Bergland', false); return; }
   workers.push({ kind: 'geologist', state: 'toSite', road, path: road, u: 0, phase: 0, timer: 0, base: i, left: 8 });
   toast('Ein Geologe ist unterwegs', true);
@@ -359,7 +365,7 @@ function updateGeologist(wk, dt) {
   if (wk.state === 'toSite') {
     if (walk(wk, dt, false)) { wk.state = 'pick'; wk.path = [wk.base, wk.base]; wk.u = 0; }
   } else if (wk.state === 'pick') {
-    const path = wk.left > 0 ? walkTo(wk.base, 5, j => mineGround(j) && !known[j] && !reserved.has(j) && !occupied[j]) : null;
+    const path = wk.left > 0 ? walkTo(wk.base, GEO_RADIUS, j => mineGround(j) && !known[j] && !reserved.has(j) && !occupied[j]) : null;
     if (!path) { wk.state = 'leave'; wk.path = wk.road; wk.u = wk.road.length - 1; return; }
     wk.left--; wk.path = [wk.base, ...path]; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
     wk.state = 'out';

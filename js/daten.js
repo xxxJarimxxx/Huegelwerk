@@ -133,6 +133,8 @@ const ORES = [
 let ore = new Uint8Array(MAP_W * MAP_H), oreAmt = new Uint8Array(MAP_W * MAP_H);
 let known = new Uint8Array(MAP_W * MAP_H);   // 1 = vom Geologen erkundet (Schild steht dort)
 const FOODS = ['bread', 'fish', 'meat'];
+const GEO_RADIUS = 8;                        // so viele Schritte weit sucht der Geologe um seine Flagge
+let geoPreview = -1;                         // Flagge, deren Suchbereich gerade angezeigt wird
 const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
 // Warenarten
 const GOODS = {
