@@ -57,15 +57,19 @@ function workArea(b) {
 // ---------- Wirtschaft: Waren verteilen ----------
 const flagIdx = b => idx(...flagOf(b.x, b.y));
 const inbound = (b, type) => goods.filter(g => g.dest === flagIdx(b) && g.type === type).length;
-// Wer nimmt diese Ware? Zuerst Verarbeiter, die noch Platz haben, sonst das nächste Lagerhaus.
+const isStore = b => (b.type === 'storehouse' || b.type === 'hq') && !b.site;
+// Wie viele Stück dieser Ware fehlen der Baustelle noch (geliefert + unterwegs abgezogen)?
+const siteMissing = (b, type) => b.site ? (BUILDING_TYPES[b.type].cost[type] || 0) - (b.site.have[type] || 0) - inbound(b, type) : 0;
+// Wer nimmt diese Ware? Zuerst Baustellen, dann Verarbeiter, die noch Platz haben, sonst das nächste Lager.
 const NEEDS = { sawmill: { log: 4 } };       // Gebäude: Ware -> wie viele höchstens im Vorrat
 function chooseDest(type, from) {
   let best = null, bestD = Infinity;
-  for (const pass of ['use', 'store']) {
+  for (const pass of ['site', 'use', 'store']) {
     for (const b of buildings) {
-      const need = NEEDS[b.type] && NEEDS[b.type][type];
+      const need = !b.site && NEEDS[b.type] && NEEDS[b.type][type];
+      if (pass === 'site' && siteMissing(b, type) <= 0) continue;
       if (pass === 'use' && !(need && (b.input[type] || 0) + inbound(b, type) < need)) continue;
-      if (pass === 'store' && b.type !== 'storehouse') continue;
+      if (pass === 'store' && !isStore(b)) continue;
       const d = distTo(flagIdx(b)).get(from);
       if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); }
     }
@@ -83,7 +87,8 @@ function deliverGood(g, here) {
     return;
   }
   if (!b) return;
-  if (b.type === 'storehouse') b.stock[g.type] = (b.stock[g.type] || 0) + 1;
+  if (b.site) b.site.have[g.type] = (b.site.have[g.type] || 0) + 1;
+  else if (isStore(b)) b.stock[g.type] = (b.stock[g.type] || 0) + 1;
   else b.input[g.type] = (b.input[g.type] || 0) + 1;
 }
 // Neue Ware an der Flagge eines Gebäudes ablegen
@@ -99,6 +104,71 @@ function dispatch() {
     const valid = g.dest !== null && flagOwner[g.dest] && (g.node === g.dest || nextHop(g.node, g.dest) >= 0);
     if (!valid) g.dest = chooseDest(g.type, g.node);
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
+  }
+  for (const b of buildings) if (b.site) supplySite(b);
+}
+
+// ---------- Baustellen ----------
+// Nächstes Lager, das über Wege mit dieser Flagge verbunden ist (optional: mit Vorrat an 'type')
+function nearestStore(fl, type) {
+  let best = null, bestD = Infinity;
+  const dist = distTo(fl);
+  for (const s of buildings) {
+    if (!isStore(s) || (type && !(s.stock[type] > 0))) continue;
+    const d = dist.get(flagIdx(s));
+    if (d !== undefined && d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+// Punkte entlang der Wege von 'from' nach 'to' (für den Bauarbeiter)
+function roadPath(from, to) {
+  const dist = distTo(to);
+  if (!dist.has(from)) return null;
+  const path = [from];
+  for (let cur = from; cur !== to;) {
+    cur = nbIdx(cur).find(n => hasEdge(cur, n) && dist.get(n) === dist.get(cur) - 1);
+    path.push(cur);
+  }
+  return path;
+}
+// Baustelle: fehlendes Material aus dem Lager anfordern und einen Bauarbeiter schicken
+function supplySite(b) {
+  const fl = flagIdx(b), T = BUILDING_TYPES[b.type];
+  if (!roadDeg[fl]) { b.status = 'nicht an einen Weg angeschlossen – bitte einen Weg zum Lager bauen'; return; }
+  if (!nearestStore(fl)) { b.status = 'kein Lager über die Wege erreichbar'; return; }
+  for (const type in T.cost) {
+    for (let n = 0; n < 2 && siteMissing(b, type) > 0; n++) {   // höchstens 2 Stück je Sekunde anfordern
+      const s = nearestStore(fl, type);
+      if (!s) break;
+      s.stock[type]--;
+      goods.push({ id: nextGoodId++, type, node: flagIdx(s), dest: fl, to: null, taken: false, color: GOODS[type].color });
+    }
+  }
+  if (!b.site.builder) {
+    const s = nearestStore(fl), path = roadPath(flagIdx(s), fl);
+    if (path) {
+      path.push(idx(b.x, b.y));                                    // zum Schluss auf den Bauplatz
+      workers.push({ bld: b.id, kind: 'builder', state: 'toSite', path, u: 0, phase: 0, timer: 0 });
+      b.site.builder = true;
+    }
+  }
+}
+const siteReady = b => Object.keys(BUILDING_TYPES[b.type].cost).every(k => (b.site.have[k] || 0) >= BUILDING_TYPES[b.type].cost[k]);
+// Bauarbeiter: läuft über die Wege zur Baustelle, baut, und geht danach zurück ins Lager
+function updateBuilder(wk, dt) {
+  const b = buildings.find(o => o.id === wk.bld);
+  if (wk.state === 'toSite') {
+    if (!b) { wk.gone = true; return; }
+    if (walk(wk, dt, false)) wk.state = 'wait';
+  } else if (wk.state === 'wait' || wk.state === 'build') {
+    if (!b) { wk.gone = true; return; }
+    if (!siteReady(b)) { wk.state = 'wait'; return; }
+    wk.state = 'build'; wk.phase += dt * 9;
+    const T = BUILDING_TYPES[b.type], units = Object.values(T.cost).reduce((a, c) => a + c, 0);
+    b.site.progress = Math.min(1, b.site.progress + dt / (units * BUILD_TIME_PER_UNIT));
+    if (b.site.progress >= 1) { finishBuilding(b); wk.state = 'leave'; }
+  } else if (wk.state === 'leave') {
+    if (walk(wk, dt, true)) wk.gone = true;                          // zurück im Lager
   }
 }
 
@@ -161,6 +231,13 @@ function updateWorker(wk, dt) {
 }
 // Sägewerk: macht aus einem Baumstamm ein Brett
 function updateBuilding(b, dt) {
+  if (b.site) {
+    const have = Object.values(b.site.have).reduce((a, c) => a + c, 0);
+    const need = Object.values(BUILDING_TYPES[b.type].cost).reduce((a, c) => a + c, 0);
+    if (roadDeg[flagIdx(b)] && nearestStore(flagIdx(b)))
+      b.status = b.site.progress > 0 ? 'wird gebaut' : have < need ? 'wartet auf Baumaterial' : 'wartet auf den Bauarbeiter';
+    return;
+  }
   if (b.type !== 'sawmill') return;
   if (b.busy) {
     b.timer -= dt;
@@ -176,7 +253,8 @@ function updateEconomy(dt) {
     tree[i] = Math.min(1, tree[i] + dt / TREE_GROW_TIME);
     if (tree[i] >= 1) growing.delete(i);
   }
-  for (const wk of workers) updateWorker(wk, dt);
+  for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : updateWorker(wk, dt);
+  if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
   dispatchTimer -= dt;
   if (dispatchTimer <= 0) { dispatchTimer = 1; dispatch(); updateStock(); }
@@ -185,17 +263,22 @@ function updateEconomy(dt) {
 const stockEl = document.getElementById('stock');
 function updateStock() {
   const total = {};
-  for (const b of buildings) if (b.type === 'storehouse') for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
-  const houses = buildings.filter(b => b.type === 'storehouse').length;
+  for (const b of buildings) if (isStore(b)) for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
+  const houses = buildings.filter(isStore).length;
   stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
-    ['log', 'board'].map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('') +
+    ['log', 'board', 'stone'].map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('') +
     (delivered ? `<div><span><i style="background:${GOODS.test.color}"></i>Testwaren</span><b>${delivered}</b></div>` : '');
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)
 function buildingInfo(b) {
   const T = BUILDING_TYPES[b.type];
   let t = T.name;
-  if (b.type === 'storehouse') t += ': ' + (Object.keys(b.stock).map(k => `${b.stock[k]} ${GOODS[k].name}`).join(', ') || 'noch leer');
+  if (b.site) {
+    const parts = Object.keys(T.cost).map(k => `${GOODS[k].name} ${b.site.have[k] || 0}/${T.cost[k]}`);
+    t = `Baustelle ${T.name}: ${parts.join(', ')} · ${b.status}` + (b.site.progress > 0 ? ` (${Math.round(b.site.progress * 100)} %)` : '');
+    return t;
+  }
+  if (isStore(b)) t += ': ' + (Object.keys(b.stock).map(k => `${b.stock[k]} ${GOODS[k].name}`).join(', ') || 'noch leer');
   else if (b.type === 'sawmill') t += `: ${b.input.log || 0} Stämme im Vorrat, ${b.status}`;
   else t += ': ' + (b.status || 'ruht sich kurz aus');
   if (!roadDeg[flagIdx(b)]) t += ' – nicht an einen Weg angeschlossen!';

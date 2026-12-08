@@ -65,13 +65,17 @@ let showHeights = false;
 // Größe: 1 = klein, 2 = mittel, 3 = groß
 const SIZE_NAMES = ['', 'klein', 'mittel', 'groß'];
 const MAX_SLOPE = [0, 3, 2, 1];   // so viele Höhenstufen Unterschied verträgt die Größe
+// cost = Baumaterial, das auf die Baustelle geliefert werden muss
 const BUILDING_TYPES = {
-  woodcutter: { name: 'Holzfällerhaus', size: 1, wall: '#9a6a3a', roof: '#5a3418', radius: 8, area: [255, 170, 60] },
-  forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26', radius: 6, area: [120, 240, 90] },
-  sawmill:    { name: 'Sägewerk',       size: 2, wall: '#c49a6c', roof: '#6b4423' },
-  storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a' }
+  woodcutter: { name: 'Holzfällerhaus', size: 1, wall: '#9a6a3a', roof: '#5a3418', radius: 8, area: [255, 170, 60], cost: { board: 2, stone: 1 } },
+  forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26', radius: 6, area: [120, 240, 90], cost: { board: 2, stone: 1 } },
+  sawmill:    { name: 'Sägewerk',       size: 2, wall: '#c49a6c', roof: '#6b4423', cost: { board: 3, stone: 2 } },
+  storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
+  hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
-let buildings = [];                         // { id, type, x, y }
+const START_STOCK = { board: 30, stone: 20 };   // Vorrat im Hauptlager zu Spielbeginn
+const BUILD_TIME_PER_UNIT = 3;                  // Sekunden Bauzeit je geliefertem Material
+let buildings = [];                         // { id, type, x, y, stock, input, site } – site: Baustelle oder null
 let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäudes
 let nextId = 1;
 let tool = null;                            // gewählter Gebäudetyp, 'demolish' oder null
@@ -117,6 +121,7 @@ const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },
   board: { name: 'Bretter',    color: '#e6c88e' },
+  stone: { name: 'Steine',     color: '#a3a3a3' },
   test:  { name: 'Testwaren',  color: '#2c7be8' }
 };
 const idx = (x, y) => y * MAP_W + x;

@@ -17,7 +17,10 @@ function resize() {
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   draw();
 }
-function centerCamera() { cam.x = WORLD_W / 2; cam.y = WORLD_H / 2; cam.zoom = 0.8; }
+function centerCamera() {
+  const hq = buildings.find(b => b.type === 'hq');                 // auf das Hauptlager schauen
+  cam.x = hq ? px(hq.x, hq.y) : WORLD_W / 2; cam.y = hq ? py(hq.x, hq.y) : WORLD_H / 2; cam.zoom = 0.8;
+}
 function clampCamera() {
   cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, cam.zoom));
   cam.x = Math.min(WORLD_W, Math.max(0, cam.x));
@@ -194,11 +197,13 @@ function draw() {
     if (tree[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawTree(i, X, Y) }); }
   }
   for (const wk of workers) {
-    if (wk.state !== 'out' && wk.state !== 'work' && wk.state !== 'back') continue;
-    const p = wk.path, k = Math.min(Math.floor(wk.u), p.length - 2), f = wk.u - k;
+    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave'].includes(wk.state)) continue;
+    const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
+    const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
     const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
     let X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
     if (wk.state === 'work') X -= 6;                                  // steht neben dem Baum
+    if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
     scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
   }
   for (const c of carriers.values()) {
@@ -235,10 +240,18 @@ function drawTree(i, X, Y) {
   ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
 }
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
+const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b' };
 function drawWorker(wk, X, Y) {
-  const moving = wk.state !== 'work';
+  const moving = !['work', 'wait', 'build'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
-  drawCarrier(fake, X, Y, wk.kind === 'woodcutter' ? '#9c3d2a' : '#3f7a35');
+  drawCarrier(fake, X, Y, SHIRTS[wk.kind]);
+  if (wk.state === 'build') {                                          // Hammer schwingen
+    const a = Math.sin(wk.phase) * 0.9 - 0.4;
+    ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
+    const hx = X + 2 + Math.cos(a) * 5, hy = Y - 7 + Math.sin(a) * 5;
+    ctx.beginPath(); ctx.moveTo(X + 2, Y - 7); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = '#555'; ctx.fillRect(hx - 1.2, hy - 1.2, 2.4, 2.4);
+  }
   if (wk.state === 'work') {
     const a = Math.sin(wk.phase) * 0.9;
     ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
@@ -275,15 +288,30 @@ function drawBuilding(b) {
   // Schatten
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath(); ctx.ellipse(bx + 3, by, w * 0.6, 4 + sz, 0, 0, Math.PI * 2); ctx.fill();
-  // Wand und Dach
-  ctx.fillStyle = b.ghost && !b.ok ? '#c33' : T.wall;
-  ctx.fillRect(bx - w / 2, by - h, w, h);
-  ctx.fillStyle = b.ghost && !b.ok ? '#811' : T.roof;
-  ctx.beginPath(); ctx.moveTo(bx - w / 2 - 3, by - h); ctx.lineTo(bx, by - h - roofH); ctx.lineTo(bx + w / 2 + 3, by - h); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
-  ctx.strokeRect(bx - w / 2, by - h, w, h);
-  // Tür
-  ctx.fillStyle = 'rgba(40,20,5,0.8)'; ctx.fillRect(bx - 2.5, by - 7, 5, 7);
+  const site = b.site, prog = site ? site.progress : 1;
+  if (site) {
+    // Baustelle: Erdfläche, vier Pfosten und das gelieferte Material daneben
+    ctx.fillStyle = '#8a6a44';
+    ctx.beginPath(); ctx.ellipse(bx, by - 1, w * 0.62, 4.5 + sz, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 1.5;
+    for (const [dx, dy] of [[-w / 2, -2], [w / 2, -2], [-w / 2 + 3, 2], [w / 2 - 3, 2]]) {
+      ctx.beginPath(); ctx.moveTo(bx + dx, by + dy); ctx.lineTo(bx + dx, by + dy - 6); ctx.stroke();
+    }
+    drawMaterial(b, bx - w / 2 - 6, by + 2);
+  }
+  if (prog > 0) {
+    // Das Haus wächst von unten nach oben: alles über der aktuellen Bauhöhe wird abgeschnitten
+    ctx.save();
+    if (prog < 1) { ctx.beginPath(); ctx.rect(bx - w, by - (h + roofH) * prog, w * 2, (h + roofH) * prog + 6); ctx.clip(); }
+    drawHouseBody(b, T, bx, by, w, h, roofH);
+    ctx.restore();
+    if (prog < 1) {                                                   // Baugerüst
+      ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 1;
+      ctx.strokeRect(bx - w / 2 - 2, by - h - 2, w + 4, h + 2);
+      ctx.beginPath(); ctx.moveTo(bx - w / 2 - 2, by - h / 2); ctx.lineTo(bx + w / 2 + 2, by - h / 2); ctx.stroke();
+    }
+  }
+  if (site) drawProgressBar(b, bx, by - h - roofH - 7, w);
   if (doom) {   // rot einfärben und ein X darüber
     ctx.fillStyle = 'rgba(220,30,20,0.45)';
     ctx.fillRect(bx - w / 2 - 3, by - h - roofH, w + 6, h + roofH);
@@ -292,6 +320,41 @@ function drawBuilding(b) {
     ctx.beginPath(); ctx.moveTo(bx - d, c - d); ctx.lineTo(bx + d, c + d); ctx.moveTo(bx + d, c - d); ctx.lineTo(bx - d, c + d); ctx.stroke();
   }
   ctx.globalAlpha = 1;
+}
+// Gelieferte Baustoffe als kleine Stapel (Bretter hell, Steine grau)
+function drawMaterial(b, X, Y) {
+  let k = 0;
+  for (const type of ['board', 'stone']) for (let n = 0; n < (b.site.have[type] || 0); n++, k++) {
+    const x = X - (k % 3) * 5, y = Y - Math.floor(k / 3) * 3;
+    ctx.fillStyle = GOODS[type].color; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 0.6;
+    if (type === 'stone') { ctx.beginPath(); ctx.arc(x, y - 1.5, 2.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    else { ctx.fillRect(x - 2.4, y - 3, 4.8, 2.2); ctx.strokeRect(x - 2.4, y - 3, 4.8, 2.2); }
+  }
+}
+// Fortschrittsbalken: erst gelb = Material geliefert, dann grün = Baufortschritt
+function drawProgressBar(b, X, Y, w) {
+  const T = BUILDING_TYPES[b.type], need = Object.values(T.cost).reduce((a, c) => a + c, 0);
+  const have = Object.keys(T.cost).reduce((a, k) => a + Math.min(T.cost[k], b.site.have[k] || 0), 0);
+  const bw = Math.max(24, w), bh = 4;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(X - bw / 2 - 1, Y - 1, bw + 2, bh + 2);
+  if (b.site.progress > 0) { ctx.fillStyle = '#5fd14a'; ctx.fillRect(X - bw / 2, Y, bw * b.site.progress, bh); }
+  else { ctx.fillStyle = '#e9b44c'; ctx.fillRect(X - bw / 2, Y, bw * have / need, bh); }
+}
+// Wand, Dach und Tür eines Gebäudes
+function drawHouseBody(b, T, bx, by, w, h, roofH) {
+  ctx.fillStyle = b.ghost && !b.ok ? '#c33' : T.wall;
+  ctx.fillRect(bx - w / 2, by - h, w, h);
+  ctx.fillStyle = b.ghost && !b.ok ? '#811' : T.roof;
+  ctx.beginPath(); ctx.moveTo(bx - w / 2 - 3, by - h); ctx.lineTo(bx, by - h - roofH); ctx.lineTo(bx + w / 2 + 3, by - h); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
+  ctx.strokeRect(bx - w / 2, by - h, w, h);
+  // Tür
+  ctx.fillStyle = 'rgba(40,20,5,0.8)'; ctx.fillRect(bx - 2.5, by - 7, 5, 7);
+  if (b.type === 'hq') {                                               // Wimpel auf dem Hauptlager
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(bx, by - h - roofH); ctx.lineTo(bx, by - h - roofH - 10); ctx.stroke();
+    ctx.fillStyle = '#e9b44c'; ctx.beginPath(); ctx.moveTo(bx, by - h - roofH - 10); ctx.lineTo(bx + 8, by - h - roofH - 8); ctx.lineTo(bx, by - h - roofH - 6); ctx.fill();
+  }
 }
 function updateHover(sx, sy) {
   const w = screenToWorld(sx, sy); hover = pickPoint(w.x, w.y);

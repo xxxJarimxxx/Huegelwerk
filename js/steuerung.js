@@ -125,7 +125,7 @@ function setMenuOpen(open) {
 menuToggle.addEventListener('click', () => setMenuOpen(menu.classList.contains('closed')));
 setMenuOpen(!smallScreen());   // auf dem Handy startet das Menü zugeklappt
 const tools = [{ key: null, name: 'Nur ansehen', col: null }].concat(
-  Object.entries(BUILDING_TYPES).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.wall })),
+  Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.wall })),
   [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' }, { key: 'send', name: 'Testware schicken', col: '#2f5d9e' },
    { key: 'demolish', name: 'Abreißen', col: '#c8281e' }]);
 menuTools.insertAdjacentHTML('beforeend', tools.map(t =>

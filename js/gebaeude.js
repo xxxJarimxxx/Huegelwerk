@@ -39,6 +39,7 @@ function computeSpots() {
 function demolish(id) {
   const b = buildings.find(b => b.id === id);
   if (!b) return;
+  if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
   buildings = buildings.filter(o => o.id !== id);
   for (let i = 0; i < occupied.length; i++) if (occupied[i] === id) occupied[i] = 0;
   const fl = idx(...flagOf(b.x, b.y));
@@ -49,10 +50,13 @@ function demolish(id) {
   workers = workers.filter(wk => wk.bld !== id);
   if (sendFrom === id) sendFrom = null;
   if (selected === id) selected = 0;
+  // Schon gelieferte Baustoffe einer Baustelle gehen zurück ins Lager
+  if (b.site && roadDeg[fl]) for (const k in b.site.have) for (let n = 0; n < b.site.have[k]; n++)
+    goods.push({ id: nextGoodId++, type: k, node: fl, dest: null, to: null, taken: false, color: GOODS[k].color });
   if (!roadDeg[fl]) { const l = goods.filter(g => g.node === fl); if (l.length) dropGoods(l); }
   rebuildNetwork();
   computeSpots();
-  toast(BUILDING_TYPES[b.type].name + ' abgerissen', true);
+  toast((b.site ? 'Baustelle ' : '') + BUILDING_TYPES[b.type].name + ' abgerissen', true);
 }
 // Maße des Platzhalter-Hauses je Größe (für Zeichnen und Antippen)
 const HOUSE = { w: [0, 20, 30, 42], h: [0, 14, 18, 26], roof: [0, 9, 12, 16] };
@@ -72,11 +76,37 @@ function placeBuilding(x, y, type) {
   const T = BUILDING_TYPES[type], reason = whyNot(x, y, T.size);
   if (reason) { toast(reason, false); return; }
   const id = nextId++;
-  buildings.push({ id, type, x, y, stock: {}, input: {}, timer: 0, busy: false, status: '' });
-  if (type === 'woodcutter' || type === 'forester') workers.push({ bld: id, kind: type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
-  for (const [a, b] of [...footprint(x, y, T.size), flagOf(x, y)]) occupied[idx(a, b)] = id;
+  // Neue Gebäude beginnen als Baustelle: Material wird geliefert, dann baut der Bauarbeiter
+  const site = T.cost ? { have: {}, progress: 0, builder: false } : null;
+  const b = { id, type, x, y, stock: {}, input: {}, timer: 0, busy: false, status: '', site };
+  buildings.push(b);
+  for (const [a, c] of [...footprint(x, y, T.size), flagOf(x, y)]) occupied[idx(a, c)] = id;
   flagOwner[idx(...flagOf(x, y))] = id;
   if (roadDeg[idx(...flagOf(x, y))]) rebuildNetwork();   // Eingang auf einem Weg = neue Flagge im Weg
   computeSpots();
-  toast(T.name + ' gebaut', true);
+  if (site) toast(`Baustelle: ${T.name} – ${costText(T.cost)} werden geliefert`, true);
+  else finishBuilding(b, true);
+}
+const costText = cost => Object.keys(cost).map(k => `${cost[k]} ${GOODS[k].name}`).join(' und ');
+// Die Baustelle ist fertig: Das Gebäude beginnt zu arbeiten
+function finishBuilding(b, quiet) {
+  b.site = null;
+  if (b.type === 'woodcutter' || b.type === 'forester') workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
+  if (!quiet) toast(BUILDING_TYPES[b.type].name + ' ist fertig gebaut', true);
+}
+// Zu Spielbeginn: das Hauptlager mit Startvorrat möglichst nahe der Kartenmitte
+function placeHQ() {
+  const cx = MAP_W >> 1, cy = MAP_H >> 1;
+  let best = null, bestD = Infinity;
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    if (spots[idx(x, y)] < 2) continue;
+    const d = (x - cx) ** 2 + (y - cy) ** 2;
+    if (d < bestD) { bestD = d; best = [x, y]; }
+  }
+  if (!best) return;
+  const id = nextId++;
+  buildings.push({ id, type: 'hq', x: best[0], y: best[1], stock: { ...START_STOCK }, input: {}, timer: 0, busy: false, status: '', site: null });
+  for (const [a, c] of [...footprint(best[0], best[1], 2), flagOf(best[0], best[1])]) occupied[idx(a, c)] = id;
+  flagOwner[idx(...flagOf(best[0], best[1]))] = id;
+  computeSpots();
 }

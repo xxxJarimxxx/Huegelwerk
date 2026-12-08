@@ -15,3 +15,5 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Abend 3: Wegenetz
 - Abend 4: Träger (einer pro Weg von Flagge zu Flagge)
 - Abend 5: Holzfäller, Förster, Sägewerk, Lager
+- Zwischendurch: Baumenü einklappbar, Arbeitsbereiche beim Antippen, Lageranzeige unter der Leiste
+- Abend 6: Baustellen mit Material, Bauarbeiter, Hauptlager mit Startvorrat, Fortschrittsbalken
