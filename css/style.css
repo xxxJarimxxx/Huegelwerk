@@ -33,6 +33,11 @@ button:focus-visible{outline:3px solid #fff}
 .stock b{font-variant-numeric:tabular-nums}
 .stock i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;border:1px solid #0008}
 .menu-tools{display:flex;flex-direction:column;gap:6px}
+.menu-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.menu-group{display:flex;flex-direction:column;gap:6px}
+.menu-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px;border-top:1px solid #0006;padding-top:8px}
+.menu .menu-tabs button{background:#6b5236;color:var(--ink);box-shadow:none;font-size:13px;min-height:40px;padding:0 6px;justify-content:center;text-align:center;line-height:1.1}
+.menu .menu-tabs button[aria-selected=true]{background:#f3e6c8;color:var(--wood);outline:2px solid var(--accent)}
 .menu.closed .menu-tools{display:none}
 .menu .menu-toggle{background:var(--accent);box-shadow:0 2px 0 #7a5a1c;font-size:16px;justify-content:space-between}
 .menu-toggle small{font-weight:600;opacity:.85;flex:1;text-align:left}
@@ -41,7 +46,9 @@ button:focus-visible{outline:3px solid #fff}
 /* Handy: kompakter, zwei Spalten */
 @media (max-width:700px),(max-height:560px){
   .menu{left:8px;padding:6px;gap:5px;max-width:calc(100vw - 76px)}
-  .menu-tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .menu-tools,.menu-row,.menu-group{gap:5px}
+  .menu-group{display:grid;grid-template-columns:1fr 1fr}
+  .menu .menu-tabs button{font-size:12px;min-height:38px;padding:0 4px}
   .menu button{font-size:13px;min-height:40px;padding:0 8px;gap:6px}
   .menu button small{display:none}
   .menu .menu-toggle small{display:inline;font-size:13px}

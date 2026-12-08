@@ -126,23 +126,43 @@ function setMenuOpen(open) {
 }
 menuToggle.addEventListener('click', () => setMenuOpen(menu.classList.contains('closed')));
 setMenuOpen(!smallScreen());   // auf dem Handy startet das Menü zugeklappt
-const tools = [{ key: null, name: 'Nur ansehen', col: null }].concat(
-  Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.ore ? T.roof : T.wall })),
-  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' }, { key: 'geologist', name: 'Geologe schicken', col: '#7a4fa0' },
-   { key: 'demolish', name: 'Abreißen', col: '#c8281e' }]);
-menuTools.insertAdjacentHTML('beforeend', tools.map(t =>
-  `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +
+// Werkzeuge in Gruppen: „Nur ansehen“ und „Abreißen“ stehen immer oben, darunter Reiter für die Gruppen
+const GROUPS = [
+  { key: 'wood',  name: 'Holz & Stein' },
+  { key: 'mine',  name: 'Bergbau' },
+  { key: 'roads', name: 'Wege & Lager' }
+];
+const GROUP_OF = { woodcutter: 'wood', forester: 'wood', sawmill: 'wood', quarry: 'wood',
+  mineCoal: 'mine', mineIron: 'mine', mineGold: 'mine', mineGranite: 'mine', storehouse: 'roads' };
+const tools = [{ key: null, name: 'Nur ansehen', col: null }, { key: 'demolish', name: 'Abreißen', col: '#c8281e' }].concat(
+  [{ key: 'geologist', name: 'Geologe schicken', col: '#7a4fa0', group: 'mine' }],
+  Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed)
+    .map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.ore ? T.roof : T.wall, group: GROUP_OF[key] || 'wood' })),
+  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a', group: 'roads' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230', group: 'roads' }]);
+let menuGroup = 'wood';
+const toolButton = t => `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +
   (t.col ? `<i style="background:${t.col}"></i>` : '') + `${t.name}` +
-  (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`).join(''));
+  (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`;
+function renderMenu() {
+  menuTools.innerHTML =
+    `<div class="menu-row">${tools.filter(t => !t.group).map(toolButton).join('')}</div>` +
+    `<div class="menu-tabs" role="tablist" aria-label="Gruppen">` + GROUPS.map(g =>
+      `<button type="button" role="tab" data-group="${g.key}" aria-selected="${g.key === menuGroup}">${g.name}</button>`).join('') + `</div>` +
+    `<div class="menu-group" role="tabpanel">${tools.filter(t => t.group === menuGroup).map(toolButton).join('')}</div>`;
+}
+renderMenu();
 function setTool(key) {
   tool = key || null;
   demolishTarget = 0; roadTarget = null; draft = null; preview = null; selected = 0;
-  menuTools.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
-  menuCurrent.textContent = tools.find(t => t.key === tool).name;
+  const t = tools.find(t => t.key === tool);
+  if (t.group && t.group !== menuGroup) { menuGroup = t.group; renderMenu(); }
+  menuTools.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
+  menuCurrent.textContent = t.name;
   draw();
 }
 menuTools.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.group) { menuGroup = b.dataset.group; renderMenu(); return; }   // Reiter wechseln, Menü bleibt offen
   setTool(b.dataset.tool);
   if (smallScreen()) setMenuOpen(false);   // auf dem Handy nach der Wahl zuklappen
 });
