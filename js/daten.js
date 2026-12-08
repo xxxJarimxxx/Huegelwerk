@@ -125,12 +125,12 @@ let rock = new Uint8Array(MAP_W * MAP_H);
 // Bodenschätze im Bergland: ore[i] = 0 nichts, 1 Kohle, 2 Eisenerz, 3 Gold, 4 Granit; oreAmt[i] = wie viel noch drin ist
 const ORES = [
   { name: 'nichts',   col: '#ffffff' },
-  { name: 'Kohle',    col: '#1e1e1e' },
-  { name: 'Eisenerz', col: '#b5502c' },
-  { name: 'Gold',     col: '#f2c230' },
-  { name: 'Granit',   col: '#7d8794' }
+  { name: 'Kohle',    col: '#1e1e1e', min: 50,  max: 100 },    // min/max: Ladungen je Vorkommen
+  { name: 'Eisenerz', col: '#b5502c', min: 50,  max: 100 },
+  { name: 'Gold',     col: '#f2c230', min: 50,  max: 100 },
+  { name: 'Granit',   col: '#7d8794', min: 500, max: 1000 }
 ];
-let ore = new Uint8Array(MAP_W * MAP_H), oreAmt = new Uint8Array(MAP_W * MAP_H);
+let ore = new Uint8Array(MAP_W * MAP_H), oreAmt = new Uint16Array(MAP_W * MAP_H);
 let known = new Uint8Array(MAP_W * MAP_H);   // 1 = vom Geologen erkundet (Schild steht dort)
 const FOODS = ['bread', 'fish', 'meat'];
 const GEO_RADIUS = 8;                        // so viele Schritte weit sucht der Geologe um seine Flagge

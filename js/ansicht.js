@@ -206,7 +206,7 @@ function draw() {
 }
 // Schild des Geologen: Pfahl mit Farbtafel (weiß = nichts gefunden), Größe nach Menge
 function drawMarker(i, X, Y) {
-  const o = oreAmt[i] ? ore[i] : 0, big = o ? 1 + oreAmt[i] / 125 : 0.8;
+  const o = oreAmt[i] ? ore[i] : 0, big = o ? 1 + 0.8 * oreAmt[i] / ORES[o].max : 0.8;   // volles Vorkommen = größtes Schild
   ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 10 * big); ctx.stroke();
   ctx.fillStyle = ORES[o].col; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.8;
