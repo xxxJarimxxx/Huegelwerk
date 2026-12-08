@@ -181,12 +181,6 @@ function draw() {
       ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(px(x, y) + ox, py(x, y) + oy - 3.5, 4, 3.5);
     });
   }
-  // Ausgewähltes Startgebäude für Testwaren markieren
-  if (tool === 'send' && sendFrom) {
-    const b = buildings.find(o => o.id === sendFrom);
-    if (b) { const [fx, fy] = flagOf(b.x, b.y); ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(px(fx, fy), py(fx, fy), 9, 0, Math.PI * 2); ctx.stroke(); }
-  }
   // Gebäude und Träger von hinten nach vorne zeichnen
   const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNot(hover.x, hover.y, BUILDING_TYPES[tool].size) } : null;
   const list = buildings.slice();
@@ -224,7 +218,6 @@ function draw() {
     (hover ? ` · Punkt ${hover.x},${hover.y} · Höhe ${heights[idx(hover.x, hover.y)]} · ` +
       [...new Set(trisAround(hover.x, hover.y))].map(t => TERRAIN[t].name).join(', ') : '') +
     (showHeights && cam.zoom < 0.7 ? ' · zum Anzeigen der Höhen hineinzoomen' : '') +
-    (tool === 'send' ? (sendFrom ? ' · Tippe auf das Zielgebäude (mehrmals = mehrere Waren)' : ' · Tippe auf das Gebäude, aus dem die Ware kommt') : '') +
     ` · ${carriers.size} Träger, ${goods.length} Waren unterwegs` +
     (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
     (tool === 'road' ? (draft ? ` · Weg: ${draft.length - 1} Felder – tippe weiter, Ziel ist eine Flagge oder ein Weg` : ' · Tippe auf eine Flagge, um einen Weg zu beginnen') : '');

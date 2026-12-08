@@ -48,7 +48,6 @@ function demolish(id) {
   for (const g of goods) if (g.dest === fl) g.dest = null;       // suchen sich ein neues Ziel
   for (const wk of workers) if (wk.bld === id && wk.goal !== undefined) reserved.delete(wk.goal);
   workers = workers.filter(wk => wk.bld !== id);
-  if (sendFrom === id) sendFrom = null;
   if (selected === id) selected = 0;
   // Schon gelieferte Baustoffe einer Baustelle gehen zurück ins Lager
   if (b.site && roadDeg[fl]) for (const k in b.site.have) for (let n = 0; n < b.site.have[k]; n++)

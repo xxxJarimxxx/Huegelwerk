@@ -81,11 +81,6 @@ function chooseDest(type, from) {
 function deliverGood(g, here) {
   goods = goods.filter(o => o !== g);
   const b = buildings.find(o => o.id === flagOwner[here]);
-  if (g.type === 'test') {
-    delivered++;
-    toast(`Testware angekommen${b ? ' im ' + BUILDING_TYPES[b.type].name : ''} (insgesamt ${delivered})`, true);
-    return;
-  }
   if (!b) return;
   if (b.site) b.site.have[g.type] = (b.site.have[g.type] || 0) + 1;
   else if (isStore(b)) b.stock[g.type] = (b.stock[g.type] || 0) + 1;
@@ -100,7 +95,7 @@ function produce(b, type) {
 let dispatchTimer = 0;
 function dispatch() {
   for (const g of goods) {
-    if (g.node === null || g.taken || g.type === 'test') continue;
+    if (g.node === null || g.taken) continue;
     const valid = g.dest !== null && flagOwner[g.dest] && (g.node === g.dest || nextHop(g.node, g.dest) >= 0);
     if (!valid) g.dest = chooseDest(g.type, g.node);
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
@@ -266,8 +261,7 @@ function updateStock() {
   for (const b of buildings) if (isStore(b)) for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
   const houses = buildings.filter(isStore).length;
   stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
-    ['log', 'board', 'stone'].map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('') +
-    (delivered ? `<div><span><i style="background:${GOODS.test.color}"></i>Testwaren</span><b>${delivered}</b></div>` : '');
+    ['log', 'board', 'stone'].map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('');
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)
 function buildingInfo(b) {

@@ -63,13 +63,6 @@ function onTap(sx, sy) {
     demolishTarget = 0; roadTarget = null;
     draw(); return;
   }
-  if (tool === 'send') {
-    const id = buildingAt(w.x, w.y);
-    if (!id) { sendFrom = null; toast('Tippe auf ein Gebäude', false); }
-    else if (!sendFrom || sendFrom === id) { sendFrom = sendFrom === id ? null : id; if (sendFrom) toast('Start gewählt – jetzt auf das Zielgebäude tippen', true); }
-    else sendGood(sendFrom, id);
-    draw(); return;
-  }
   if (tool === 'flag') {
     const p = pickPoint(w.x, w.y);
     if (p) placeFlag(idx(p.x, p.y));
@@ -126,7 +119,7 @@ menuToggle.addEventListener('click', () => setMenuOpen(menu.classList.contains('
 setMenuOpen(!smallScreen());   // auf dem Handy startet das Menü zugeklappt
 const tools = [{ key: null, name: 'Nur ansehen', col: null }].concat(
   Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed).map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.wall })),
-  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' }, { key: 'send', name: 'Testware schicken', col: '#2f5d9e' },
+  [{ key: 'road', name: 'Weg bauen', col: '#d8b77a' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230' },
    { key: 'demolish', name: 'Abreißen', col: '#c8281e' }]);
 menuTools.insertAdjacentHTML('beforeend', tools.map(t =>
   `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +
@@ -134,7 +127,7 @@ menuTools.insertAdjacentHTML('beforeend', tools.map(t =>
   (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`).join(''));
 function setTool(key) {
   tool = key || null;
-  demolishTarget = 0; roadTarget = null; draft = null; preview = null; sendFrom = null; selected = 0;
+  demolishTarget = 0; roadTarget = null; draft = null; preview = null; selected = 0;
   menuTools.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
   menuCurrent.textContent = tools.find(t => t.key === tool).name;
   draw();

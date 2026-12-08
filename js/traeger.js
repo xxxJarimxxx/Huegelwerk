@@ -151,15 +151,3 @@ function updateCarrier(c, dt) {
     else c.target = c.sec.len / 2;                     // zurück in die Mitte und warten
   }
 }
-// Testware: aus Gebäude 'from' zum Gebäude 'to' schicken
-function sendGood(fromId, toId) {
-  const A = buildings.find(b => b.id === fromId), B = buildings.find(b => b.id === toId);
-  const s = idx(...flagOf(A.x, A.y)), d = idx(...flagOf(B.x, B.y));
-  if (s === d) return;
-  if (!roadDeg[s]) { toast('Das Startgebäude ist an keinen Weg angeschlossen', false); return; }
-  if (nextHop(s, d) < 0) { toast('Zwischen den Gebäuden gibt es keine Wegverbindung', false); return; }
-  const colors = ['#e8452c', '#2c7be8', '#f2c230', '#9b3fd1', '#1fae6b', '#ff8a1f'];
-  goods.push({ id: nextGoodId, type: 'test', node: s, dest: d, to: null, taken: false, color: colors[nextGoodId % colors.length] });
-  nextGoodId++;
-  toast(`Testware unterwegs (${distTo(d).get(s)} Felder weit)`, true);
-}

@@ -107,8 +107,6 @@ let userFlag = new Uint8Array(MAP_W * MAP_H); // vom Spieler gesetzte Flaggen au
 let goods = [];             // Waren { id, node, dest, to, color }   node = liegt an diesem Punkt, to = wird dorthin getragen
 let nextGoodId = 1;
 let netVersion = 0;         // ändert sich, wenn das Wegenetz sich ändert (für die Routenberechnung)
-let delivered = 0;          // angekommene Testwaren
-let sendFrom = null;        // Gebäude, aus dem Testwaren verschickt werden
 
 // ---------- Bäume und Arbeiter ----------
 // tree[i] = 0: kein Baum, 0..1: wachsender Setzling, 1: ausgewachsen (fällbar)
@@ -121,8 +119,7 @@ const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },
   board: { name: 'Bretter',    color: '#e6c88e' },
-  stone: { name: 'Steine',     color: '#a3a3a3' },
-  test:  { name: 'Testwaren',  color: '#2c7be8' }
+  stone: { name: 'Steine',     color: '#a3a3a3' }
 };
 const idx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;
