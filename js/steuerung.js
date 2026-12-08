@@ -45,6 +45,8 @@ function onTap(sx, sy) {
   if (!tool) {                                       // Nur ansehen: Infos zum Gebäude
     const id = buildingAt(w.x, w.y), b = buildings.find(o => o.id === id);
     if (b) toast(buildingInfo(b), true);
+    selected = b ? b.id : 0;                         // Tipp daneben blendet den Bereich wieder aus
+    draw();
     return;
   }
   if (tool === 'demolish') {
@@ -132,7 +134,7 @@ menuTools.insertAdjacentHTML('beforeend', tools.map(t =>
   (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`).join(''));
 function setTool(key) {
   tool = key || null;
-  demolishTarget = 0; roadTarget = null; draft = null; preview = null; sendFrom = null;
+  demolishTarget = 0; roadTarget = null; draft = null; preview = null; sendFrom = null; selected = 0;
   menuTools.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tool || null) === tool));
   menuCurrent.textContent = tools.find(t => t.key === tool).name;
   draw();

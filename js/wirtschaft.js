@@ -42,6 +42,17 @@ function walkTo(start, maxD, goal) {
   }
   return null;
 }
+// Arbeitsbereich: alle Punkte, die der Arbeiter von seiner Tür aus erreichen kann
+// (dieselbe Suche wie beim echten Losgehen, nur ohne Ziel)
+function workArea(b) {
+  const R = BUILDING_TYPES[b.type].radius;
+  if (!R) return null;
+  const start = flagIdx(b), area = new Set([start]);
+  walkTo(start, R, i => { area.add(i); return false; });
+  for (const n of nbIdx(start)) if (occupied[n] === b.id) area.add(n);   // das eigene Haus gehört dazu (kein Loch)
+  for (const n of [...area]) if (occupied[n] === b.id) for (const m of nbIdx(n)) if (occupied[m] === b.id) area.add(m);
+  return area;
+}
 
 // ---------- Wirtschaft: Waren verteilen ----------
 const flagIdx = b => idx(...flagOf(b.x, b.y));
@@ -113,12 +124,12 @@ function updateWorker(wk, dt) {
     wk.timer = 3;
     if (wk.kind === 'woodcutter') {
       if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegen zu viele Stämme'; return; }
-      const path = walkTo(fl, 8, i => tree[i] >= 1 && !reserved.has(i));
+      const path = walkTo(fl, BUILDING_TYPES.woodcutter.radius, i => tree[i] >= 1 && !reserved.has(i));
       if (!path) { b.status = 'findet keine ausgewachsenen Bäume in der Nähe'; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
       wk.state = 'out'; b.status = 'geht zu einem Baum';
     } else {
-      const path = walkTo(fl, 6, i => tree[i] === 0 && treeGround(i) && !reserved.has(i) && !occupied[i] && !roadDeg[i] &&
+      const path = walkTo(fl, BUILDING_TYPES.forester.radius, i => tree[i] === 0 && treeGround(i) && !reserved.has(i) && !occupied[i] && !roadDeg[i] &&
         !nbIdx(i).some(n => occupied[n] || roadDeg[n]));
       if (!path) { b.status = 'findet keinen freien Platz zum Pflanzen'; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);

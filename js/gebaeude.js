@@ -48,6 +48,7 @@ function demolish(id) {
   for (const wk of workers) if (wk.bld === id && wk.goal !== undefined) reserved.delete(wk.goal);
   workers = workers.filter(wk => wk.bld !== id);
   if (sendFrom === id) sendFrom = null;
+  if (selected === id) selected = 0;
   if (!roadDeg[fl]) { const l = goods.filter(g => g.node === fl); if (l.length) dropGoods(l); }
   rebuildNetwork();
   computeSpots();

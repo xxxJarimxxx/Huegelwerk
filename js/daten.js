@@ -66,8 +66,8 @@ let showHeights = false;
 const SIZE_NAMES = ['', 'klein', 'mittel', 'groß'];
 const MAX_SLOPE = [0, 3, 2, 1];   // so viele Höhenstufen Unterschied verträgt die Größe
 const BUILDING_TYPES = {
-  woodcutter: { name: 'Holzfällerhaus', size: 1, wall: '#9a6a3a', roof: '#5a3418' },
-  forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26' },
+  woodcutter: { name: 'Holzfällerhaus', size: 1, wall: '#9a6a3a', roof: '#5a3418', radius: 8, area: [255, 170, 60] },
+  forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26', radius: 6, area: [120, 240, 90] },
   sawmill:    { name: 'Sägewerk',       size: 2, wall: '#c49a6c', roof: '#6b4423' },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a' }
 };
@@ -76,6 +76,7 @@ let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäude
 let nextId = 1;
 let tool = null;                            // gewählter Gebäudetyp, 'demolish' oder null
 const isBuildTool = () => !!(tool && BUILDING_TYPES[tool]);
+let selected = 0;                          // id des angetippten Gebäudes (zeigt seinen Arbeitsbereich)
 let demolishTarget = 0;                     // id des Gebäudes, das gerade rot markiert ist
 let spots = new Uint8Array(MAP_W * MAP_H);  // größte mögliche Gebäudegröße je Punkt
 

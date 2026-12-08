@@ -84,6 +84,33 @@ function draw() {
       ctx.fillStyle = '#fff'; ctx.fillText(h, px(x, y), py(x, y) + 0.5);
     }
   }
+  // Arbeitsbereich des angetippten Gebäudes leicht farbig unterlegen
+  const selB = selected && buildings.find(b => b.id === selected);
+  const area = selB && workArea(selB);
+  if (area) {
+    const [r, g, b] = BUILDING_TYPES[selB.type].area;
+    const edges = new Map(), fill = new Path2D();
+    for (const i of area) {
+      const [x, y] = P(i);
+      for (let k = 0; k < 2; k++) {                 // jedes Dreieck gehört genau einem Punkt (seiner linken oberen Ecke)
+        const v = triVerts(x, y, k);
+        if (!v || !v.every(([a, c]) => area.has(idx(a, c)))) continue;
+        fill.moveTo(px(...v[0]), py(...v[0])); fill.lineTo(px(...v[1]), py(...v[1])); fill.lineTo(px(...v[2]), py(...v[2])); fill.closePath();
+        for (let e = 0; e < 3; e++) {               // Kanten zählen: nur einmal vorkommende Kanten bilden den Rand
+          const p = idx(...v[e]), q = idx(...v[(e + 1) % 3]), key = Math.min(p, q) * N + Math.max(p, q);
+          edges.set(key, (edges.get(key) || 0) + 1);
+        }
+      }
+    }
+    ctx.fillStyle = `rgba(${r},${g},${b},0.22)`; ctx.fill(fill);
+    ctx.strokeStyle = `rgba(${r},${g},${b},0.8)`; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+    for (const [key, n] of edges) {
+      if (n !== 1) continue;
+      const [ax, ay] = P(Math.floor(key / N)), [bx, by] = P(key % N);
+      ctx.moveTo(px(ax, ay), py(ax, ay)); ctx.lineTo(px(bx, by), py(bx, by));
+    }
+    ctx.stroke();
+  }
   // Bauplätze anzeigen, solange ein Gebäude gewählt ist
   if (isBuildTool() && cam.zoom >= 0.45) {
     const need = BUILDING_TYPES[tool].size;
