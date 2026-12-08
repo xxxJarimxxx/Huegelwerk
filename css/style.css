@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid #fff}
 .menu{position:fixed;left:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);display:flex;flex-direction:column;
   gap:6px;background:linear-gradient(var(--wood2),var(--wood));padding:8px;border-radius:10px;box-shadow:0 2px 10px #0006;max-width:calc(100vw - 90px);
   max-height:calc(100vh - 190px);overflow-y:auto}
-.stock{position:fixed;right:max(12px,env(safe-area-inset-right));top:76px;background:linear-gradient(var(--wood2),var(--wood));padding:8px 12px;
+.stock{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(var(--bar-h,64px) + 10px);background:linear-gradient(var(--wood2),var(--wood));padding:8px 12px;
   border-radius:10px;box-shadow:0 2px 10px #0006;font-size:15px;min-width:150px}
 .stock h2{margin:0 0 4px;font-size:15px;font-weight:800}
 .stock div{display:flex;justify-content:space-between;gap:14px}
@@ -52,7 +52,7 @@ button:focus-visible{outline:3px solid #fff}
 .menu button small{font-weight:500;opacity:.75}
 .menu button[aria-pressed=true]{background:var(--accent);outline:3px solid #fff}
 .menu i{width:16px;height:16px;border-radius:3px;border:1px solid #0008;flex:none}
-.msg{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#7a1f12;color:#fff;padding:8px 14px;border-radius:8px;
+.msg{position:fixed;left:50%;top:calc(var(--bar-h,64px) + 10px);transform:translateX(-50%);background:#7a1f12;color:#fff;padding:8px 14px;border-radius:8px;
   font-weight:800;box-shadow:0 2px 10px #0006;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .msg.show{opacity:1}
 .msg.ok{background:#2f6b1f}

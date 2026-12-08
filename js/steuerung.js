@@ -150,3 +150,7 @@ window.addEventListener('keydown', e => {
 });
 document.getElementById('newMap').addEventListener('click', () => { generateMap(); hover = null; centerCamera(); draw(); });
 window.addEventListener('resize', resize);
+// Lageranzeige und Meldungen immer unter der oberen Leiste halten (sie ist auf dem Handy höher)
+const bar = document.querySelector('.bar');
+const fitBar = () => document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
+new ResizeObserver(fitBar).observe(bar); fitBar();
