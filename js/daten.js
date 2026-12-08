@@ -70,6 +70,7 @@ const BUILDING_TYPES = {
   woodcutter: { name: 'Holzfällerhaus', size: 1, wall: '#9a6a3a', roof: '#5a3418', radius: 8, area: [255, 170, 60], cost: { board: 2, stone: 1 } },
   forester:   { name: 'Försterhaus',    size: 1, wall: '#5f8f4a', roof: '#2f5a26', radius: 6, area: [120, 240, 90], cost: { board: 2, stone: 1 } },
   sawmill:    { name: 'Sägewerk',       size: 2, wall: '#c49a6c', roof: '#6b4423', cost: { board: 3, stone: 2 } },
+  quarry:     { name: 'Steinbruch',     size: 1, wall: '#9a958c', roof: '#4f4a44', radius: 8, area: [215, 215, 225], cost: { board: 3 } },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
@@ -114,6 +115,8 @@ let tree = new Float32Array(MAP_W * MAP_H);
 let growing = new Set();     // Punkte mit Setzlingen, die noch wachsen
 let reserved = new Set();    // Punkte, zu denen gerade ein Arbeiter unterwegs ist
 let workers = [];            // Arbeiter, die draußen herumlaufen
+// rock[i] = so viele Steine stecken noch im Felsen an diesem Punkt (0 = kein Felsen)
+let rock = new Uint8Array(MAP_W * MAP_H);
 const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
 // Warenarten
 const GOODS = {

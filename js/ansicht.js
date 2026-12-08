@@ -189,6 +189,7 @@ function draw() {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);
     if (tree[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawTree(i, X, Y) }); }
+    if (rock[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawRock(i, X, Y) }); }
   }
   for (const wk of workers) {
     if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave'].includes(wk.state)) continue;
@@ -222,6 +223,24 @@ function draw() {
     (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
     (tool === 'road' ? (draft ? ` · Weg: ${draft.length - 1} Felder – tippe weiter, Ziel ist eine Flagge oder ein Weg` : ' · Tippe auf eine Flagge, um einen Weg zu beginnen') : '');
 }
+// Felsen: zwei, drei graue Brocken; je weniger Steine übrig sind, desto kleiner
+function drawRock(i, X, Y) {
+  const s = (0.75 + rock[i] * 0.09) * treeVar(i), flip = (i % 2) ? 1 : -1;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X + 2 * s, Y + 0.5, 8 * s, 2.8 * s, 0, 0, Math.PI * 2); ctx.fill();
+  const lump = (dx, dy, r, c1, c2) => {
+    ctx.fillStyle = c1; ctx.beginPath();
+    ctx.moveTo(X + dx - r, Y + dy); ctx.lineTo(X + dx - r * 0.7, Y + dy - r * 0.9); ctx.lineTo(X + dx + r * 0.1, Y + dy - r * 1.25);
+    ctx.lineTo(X + dx + r * 0.8, Y + dy - r * 0.7); ctx.lineTo(X + dx + r, Y + dy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c2; ctx.beginPath();                                  // helle Kante oben links
+    ctx.moveTo(X + dx - r * 0.7, Y + dy - r * 0.9); ctx.lineTo(X + dx + r * 0.1, Y + dy - r * 1.25); ctx.lineTo(X + dx, Y + dy - r * 0.5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,30,30,0.5)'; ctx.lineWidth = 0.6; ctx.beginPath();
+    ctx.moveTo(X + dx - r, Y + dy); ctx.lineTo(X + dx - r * 0.7, Y + dy - r * 0.9); ctx.lineTo(X + dx + r * 0.1, Y + dy - r * 1.25);
+    ctx.lineTo(X + dx + r * 0.8, Y + dy - r * 0.7); ctx.lineTo(X + dx + r, Y + dy); ctx.stroke();
+  };
+  lump(-3 * s * flip, -0.5, 5 * s, '#8d8a84', '#b9b5ad');
+  if (rock[i] > 2) lump(3.5 * s * flip, 0.5, 4 * s, '#7c7973', '#a8a49c');
+  if (rock[i] > 5) lump(0, 1.5, 3 * s, '#96938c', '#c4c0b7');
+}
 // Baum: Stamm und zwei Kronen; Setzlinge sind kleiner
 function drawTree(i, X, Y) {
   const s = (0.3 + 0.7 * tree[i]) * treeVar(i), dark = (i % 3) === 0;
@@ -233,7 +252,7 @@ function drawTree(i, X, Y) {
   ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
 }
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
-const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b' };
+const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78' };
 function drawWorker(wk, X, Y) {
   const moving = !['work', 'wait', 'build'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };

@@ -20,6 +20,46 @@ function treeGround(i) {
   const around = trisAround(...P(i));
   return around.length === 6 && around.every(t => t === MEADOW || t === STEPPE);
 }
+// ---------- Wirtschaft: Felsen ----------
+// Felsen liegen in Gruppen, gern am Fuß der Berge. Jeder Felsen enthält 4–8 Steine.
+function placeRocks(seed) {
+  rock.fill(0);
+  const f = makeNoise(seed + 91, 10), patch = field((u, v) => f(u, v));
+  let s2 = seed + 5;
+  const rnd = () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < N; i++) {
+    if (!rockGround(i)) continue;
+    const nearMountain = trisAround(...P(i)).some(t => t === MOUNTAIN);
+    const chance = patch[i] > 0.72 ? 0.4 : nearMountain ? 0.08 : 0.004;
+    if (rnd() < chance) rock[i] = 4 + Math.floor(rnd() * 5);
+  }
+}
+const rockGround = i => heights[i] > WATER_LEVEL && walkable(i) && tree[i] === 0 && !occupied[i] && !roadDeg[i];
+// Damit man gleich Steine abbauen kann: ein paar Felsen nicht weit vom Hauptlager
+function rocksNearHQ(seed) {
+  const hq = buildings.find(b => b.type === 'hq');
+  if (!hq) return;
+  const start = flagIdx(hq), dist = new Map([[start, 0]]);
+  let q = [start], near = 0;
+  const ring = [];
+  while (q.length) {                                     // Punkte im Abstand 3–7 sammeln
+    const nq = [];
+    for (const c of q) for (const n of nbIdx(c)) {
+      if (dist.has(n) || !walkable(n)) continue;
+      dist.set(n, dist.get(c) + 1);
+      if (dist.get(n) > 7) continue;
+      if (rock[n]) near++;
+      if (dist.get(n) >= 3 && rockGround(n)) ring.push(n);
+      nq.push(n);
+    }
+    q = nq;
+  }
+  if (near >= 3 || !ring.length) return;
+  let s2 = seed + 13;
+  const rnd = () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const c = ring[Math.floor(rnd() * ring.length)];
+  for (const n of [c, ...nbIdx(c)]) if (rockGround(n) && !nbIdx(n).some(m => occupied[m]) && rnd() < 0.75) rock[n] = 4 + Math.floor(rnd() * 5);
+}
 // Leichte Größenunterschiede je Baum (immer gleich für denselben Punkt)
 const treeVar = i => 0.85 + ((i * 2654435761) >>> 0) % 1000 / 1000 * 0.35;
 
@@ -179,6 +219,13 @@ function walk(wk, dt, backwards) {
   wk.phase += dt * 10;
   return wk.u === end;
 }
+// Sammler: gehen zu einer Fundstelle, arbeiten dort und bringen eine Ware nach Hause
+const GATHER = {
+  woodcutter: { good: 'log', time: 4, find: i => tree[i] >= 1, take: i => { tree[i] = 0; computeSpots(); },
+    going: 'geht zu einem Baum', working: 'fällt einen Baum', none: 'findet keine ausgewachsenen Bäume in der Nähe' },
+  quarry: { good: 'stone', time: 5, find: i => rock[i] > 0, take: i => { if (--rock[i] === 0) computeSpots(); },
+    going: 'geht zu einem Felsen', working: 'schlägt Steine', none: 'findet keine Felsen in der Nähe' }
+};
 function updateWorker(wk, dt) {
   const b = buildings.find(o => o.id === wk.bld);
   if (!b) return;
@@ -187,14 +234,15 @@ function updateWorker(wk, dt) {
     wk.timer -= dt;
     if (wk.timer > 0) return;
     wk.timer = 3;
-    if (wk.kind === 'woodcutter') {
-      if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegen zu viele Stämme'; return; }
-      const path = walkTo(fl, BUILDING_TYPES.woodcutter.radius, i => tree[i] >= 1 && !reserved.has(i));
-      if (!path) { b.status = 'findet keine ausgewachsenen Bäume in der Nähe'; return; }
+    const G = GATHER[wk.kind];
+    if (G) {
+      if (goodsAt(fl) >= 6) { b.status = `wartet: vor der Tür liegen zu viele ${GOODS[G.good].name}`; return; }
+      const path = walkTo(fl, BUILDING_TYPES[wk.kind].radius, i => G.find(i) && !reserved.has(i));
+      if (!path) { b.status = G.none; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
-      wk.state = 'out'; b.status = 'geht zu einem Baum';
+      wk.state = 'out'; b.status = G.going;
     } else {
-      const path = walkTo(fl, BUILDING_TYPES.forester.radius, i => tree[i] === 0 && treeGround(i) && !reserved.has(i) && !occupied[i] && !roadDeg[i] &&
+      const path = walkTo(fl, BUILDING_TYPES.forester.radius, i => tree[i] === 0 && !rock[i] && treeGround(i) && !reserved.has(i) && !occupied[i] && !roadDeg[i] &&
         !nbIdx(i).some(n => occupied[n] || roadDeg[n]));
       if (!path) { b.status = 'findet keinen freien Platz zum Pflanzen'; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
@@ -202,14 +250,16 @@ function updateWorker(wk, dt) {
     }
   } else if (wk.state === 'out') {
     if (!walk(wk, dt, false)) return;
-    wk.state = 'work'; wk.timer = wk.kind === 'woodcutter' ? 4 : 2.5;
-    b.status = wk.kind === 'woodcutter' ? 'fällt einen Baum' : 'pflanzt einen Setzling';
+    const G = GATHER[wk.kind];
+    wk.state = 'work'; wk.timer = G ? G.time : 2.5;
+    b.status = G ? G.working : 'pflanzt einen Setzling';
   } else if (wk.state === 'work') {
     wk.timer -= dt; wk.phase += dt * 8;
     if (wk.timer > 0) return;
     reserved.delete(wk.goal);
-    if (wk.kind === 'woodcutter') {
-      if (tree[wk.goal] >= 1) { tree[wk.goal] = 0; wk.carry = 'log'; computeSpots(); }
+    if (GATHER[wk.kind]) {
+      const G = GATHER[wk.kind];
+      if (G.find(wk.goal)) { G.take(wk.goal); wk.carry = G.good; }
     } else if (tree[wk.goal] === 0 && !occupied[wk.goal] && !roadDeg[wk.goal]) {
       tree[wk.goal] = 0.02; growing.add(wk.goal); computeSpots();
     }
@@ -221,7 +271,7 @@ function updateWorker(wk, dt) {
     wk.timer -= dt;
     if (wk.timer > 0) return;
     if (wk.carry) { produce(b, wk.carry); wk.carry = null; }
-    wk.state = 'home'; wk.timer = wk.kind === 'woodcutter' ? 2 : 4; b.status = 'ruht sich kurz aus';
+    wk.state = 'home'; wk.timer = GATHER[wk.kind] ? 2 : 4; b.status = 'ruht sich kurz aus';
   }
 }
 // Sägewerk: macht aus einem Baumstamm ein Brett

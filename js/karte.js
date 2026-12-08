@@ -148,7 +148,9 @@ function generateMap() {
   buildings = []; occupied.fill(0); flagOwner.fill(0);
   roadEdges = new Set(); roadDeg.fill(0); draft = null; preview = null;
   carriers = new Map(); sections = new Map(); userFlag.fill(0); goods = []; netVersion++;
-  workers = []; reserved.clear(); placeTrees(seed);
+  workers = []; reserved.clear(); placeTrees(seed); placeRocks(seed);
   computeSpots();
   placeHQ();
+  rocksNearHQ(seed);
+  computeSpots();
 }

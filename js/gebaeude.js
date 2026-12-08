@@ -19,6 +19,7 @@ function whyNot(x, y, size) {
   for (const [a, b] of [...pts, flag]) if (occupied[idx(a, b)]) return 'Hier steht schon etwas';
   for (const [a, b] of pts) if (roadDeg[idx(a, b)]) return 'Hier verläuft ein Weg';
   for (const [a, b] of [...pts, flag]) if (tree[idx(a, b)] > 0) return 'Hier stehen Bäume im Weg';
+  for (const [a, b] of [...pts, flag]) if (rock[idx(a, b)] > 0) return 'Hier liegen Felsen im Weg';
   for (const [a, b] of pts) for (const t of trisAround(a, b))
     if (!TERRAIN[t].build) return `Auf ${TERRAIN[t].name} kann man nicht bauen`;
   if (heights[idx(...flag)] <= WATER_LEVEL || !trisAround(...flag).some(t => TERRAIN[t].walk)) return 'Der Eingang wäre nicht erreichbar';
@@ -90,7 +91,7 @@ const costText = cost => Object.keys(cost).map(k => `${cost[k]} ${GOODS[k].name}
 // Die Baustelle ist fertig: Das Gebäude beginnt zu arbeiten
 function finishBuilding(b, quiet) {
   b.site = null;
-  if (b.type === 'woodcutter' || b.type === 'forester') workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
+  if (b.type === 'woodcutter' || b.type === 'forester' || b.type === 'quarry') workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
   if (!quiet) toast(BUILDING_TYPES[b.type].name + ' ist fertig gebaut', true);
 }
 // Zu Spielbeginn: das Hauptlager mit Startvorrat möglichst nahe der Kartenmitte

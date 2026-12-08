@@ -21,6 +21,7 @@ function stepProblem(a, b) {
   if (Math.abs(heights[a] - heights[b]) > MAX_ROAD_SLOPE) return 'Zu steil für einen Weg';
   if (occupied[b] && !flagOwner[b]) return 'Dort steht ein Gebäude';
   if (tree[b] > 0) return 'Dort steht ein Baum';
+  if (rock[b] > 0) return 'Dort liegt ein Felsen';
   return '';
 }
 // Kürzesten erlaubten Weg vom Punkt 'from' zum Punkt 'to' suchen (Breitensuche).
