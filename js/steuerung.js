@@ -44,7 +44,9 @@ function onTap(sx, sy) {
   const w = screenToWorld(sx, sy);
   if (!tool) {                                       // Nur ansehen: Infos zum Gebäude
     const id = buildingAt(w.x, w.y), b = buildings.find(o => o.id === id);
+    const m = b ? -1 : markerAt(w.x, w.y);
     if (b) toast(buildingInfo(b), true);
+    else if (m >= 0) toast(markerInfo(m), true);         // Tipp auf ein Schild: Rohstoff und Menge
     selected = b ? b.id : 0;                         // Tipp daneben blendet den Bereich wieder aus
     draw();
     return;

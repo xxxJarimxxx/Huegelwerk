@@ -206,7 +206,7 @@ function draw() {
 }
 // Schild des Geologen: Pfahl mit Farbtafel (weiß = nichts gefunden), Größe nach Menge
 function drawMarker(i, X, Y) {
-  const o = oreAmt[i] ? ore[i] : 0, big = o ? 1 + oreAmt[i] / 25 : 0.8;
+  const o = oreAmt[i] ? ore[i] : 0, big = o ? 1 + oreAmt[i] / 125 : 0.8;
   ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 10 * big); ctx.stroke();
   ctx.fillStyle = ORES[o].col; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.8;
@@ -235,6 +235,23 @@ function drawArea(area, [r, g, b]) {
     ctx.moveTo(px(ax, ay), py(ax, ay)); ctx.lineTo(px(bx, by), py(bx, by));
   }
   ctx.stroke();
+}
+// Welches Geologen-Schild liegt an dieser Weltposition? (Die Tafel steht über dem Punkt.)
+function markerAt(wx, wy) {
+  const p = pickPoint(wx, wy);
+  if (!p) return -1;
+  const cand = [idx(p.x, p.y), ...nbIdx(idx(p.x, p.y))];
+  for (const i of cand) {
+    if (!known[i] || occupied[i]) continue;
+    const [x, y] = P(i), X = px(x, y), Y = py(x, y);
+    if (wx >= X - 7 && wx <= X + 7 && wy >= Y - 20 && wy <= Y + 3) return i;
+  }
+  return -1;
+}
+// Text zu einem Schild
+function markerInfo(i) {
+  if (!ore[i] || !oreAmt[i]) return 'Schild des Geologen: Hier hat er nichts gefunden';
+  return `Schild des Geologen: ${ORES[ore[i]].name} – noch ${oreAmt[i]} Ladungen im Berg`;
 }
 // Felsen: zwei, drei graue Brocken; je weniger Steine übrig sind, desto kleiner
 function drawRock(i, X, Y) {

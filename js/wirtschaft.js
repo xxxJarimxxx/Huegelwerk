@@ -74,7 +74,7 @@ function placeOres(seed) {
     const [x, y] = P(i), u = x / MAP_W, v = y / MAP_H;
     let best = 0, bestV = 0.6;
     for (let k = 1; k <= 4; k++) { const val = fs[k - 1](u, v) * weight[k]; if (val > bestV) { bestV = val; best = k; } }
-    if (best) { ore[i] = best; oreAmt[i] = 10 + Math.floor(rnd() * 11); }
+    if (best) { ore[i] = best; oreAmt[i] = 50 + Math.floor(rnd() * 51); }   // 50–100 Ladungen je Stelle
   }
 }
 // Leichte Größenunterschiede je Baum (immer gleich für denselben Punkt)
