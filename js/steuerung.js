@@ -146,9 +146,17 @@ const tools = [{ key: null, name: 'Nur ansehen', col: null }, { key: 'demolish',
     .map(([key, T]) => ({ key, name: T.name, size: T.size, col: T.ore ? T.roof : T.wall, group: GROUP_OF[key] || 'wood' })),
   [{ key: 'road', name: 'Weg bauen', col: '#d8b77a', group: 'roads' }, { key: 'flag', name: 'Flagge setzen', col: '#f2c230', group: 'roads' }]);
 let menuGroup = 'wood';
-const toolButton = t => `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}">` +
-  (t.col ? `<i style="background:${t.col}"></i>` : '') + `${t.name}` +
-  (t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : '') + `</button>`;
+// Baukosten als kleine Zeichen: Brett = helles Rechteck, Stein = graue Kugel (wie auf der Baustelle)
+const costChips = cost => '<span class="cost">' + Object.keys(cost).map(k =>
+  `<span><em class="c-${k}" style="background:${GOODS[k].color}"></em>${cost[k]}</span>`).join('') + '</span>';
+const toolButton = t => {
+  const cost = t.key && BUILDING_TYPES[t.key] && BUILDING_TYPES[t.key].cost;
+  const label = cost ? ` aria-label="${t.name}, ${SIZE_NAMES[t.size]}, kostet ${costText(cost)}" title="Kosten: ${costText(cost)}"` : '';
+  return `<button type="button" data-tool="${t.key || ''}" aria-pressed="${t.key === tool}"${label}>` +
+    (t.col ? `<i style="background:${t.col}"></i>` : '') +
+    `<span class="tl"><span>${t.name}${t.size ? ` <small>${SIZE_NAMES[t.size]}</small>` : ''}</span>` +
+    (cost ? costChips(cost) : '') + `</span></button>`;
+};
 function renderMenu() {
   menuTools.innerHTML =
     `<div class="menu-row">${tools.filter(t => !t.group).map(toolButton).join('')}</div>` +
