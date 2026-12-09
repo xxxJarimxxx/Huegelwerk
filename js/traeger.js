@@ -108,8 +108,37 @@ function nextHop(node, dest) {
 const endA = c => c.sec.path[0], endB = c => c.sec.path[c.sec.len];
 const firstStep = (c, e) => e === endA(c) ? c.sec.path[1] : c.sec.path[c.sec.len - 1];
 const uOf = (c, e) => e === endA(c) ? 0 : c.sec.len;
+// Welchen Abschnitt nimmt eine Ware an Flagge e? Gibt es mehrere Wege Richtung Ziel,
+// gewinnt der mit der kürzesten erwarteten Zeit: Länge + Restweg + Warteschlange.
+// Jeder Abschnitt muss näher ans Ziel führen, damit keine Ware im Kreis läuft.
+function chooseVia(e, g) {
+  const dist = distTo(g.dest), here = dist.get(e);
+  if (here === undefined || here === 0) return null;
+  let best = null, bestCost = Infinity, shortest = Infinity;
+  const opts = [];
+  for (const c of carriers.values()) {
+    const a = endA(c), b = endB(c);
+    if (a === b || (a !== e && b !== e)) continue;
+    const far = a === e ? b : a, d = dist.get(far);
+    if (d === undefined || d >= here) continue;
+    const cost = c.sec.len + d;
+    shortest = Math.min(shortest, cost);
+    opts.push([c, cost]);
+  }
+  for (const [c, cost] of opts) {
+    if (cost > shortest * 2 + 4) continue;                       // keine riesigen Umwege
+    const queue = goods.filter(o => o !== g && o.via === c.key && o.viaAt === e && (o.node === e || o.to === e)).length + (c.good ? 1 : 0);
+    const t = cost + queue * 2 * c.sec.len;                     // jede wartende Ware kostet einen Hin- und Rückweg
+    if (t < bestCost) { bestCost = t; best = c.key; }
+  }
+  return best;
+}
 // Muss diese Ware von Flagge e aus über diesen Abschnitt?
-const wantsThis = (c, e, g) => g.dest !== null && nextHop(e, g.dest) === firstStep(c, e);
+function wantsThis(c, e, g) {
+  if (g.dest === null) return false;
+  if (g.viaAt !== e || g.viaDest !== g.dest || !carriers.has(g.via)) { g.via = chooseVia(e, g); g.viaAt = e; g.viaDest = g.dest; }
+  return g.via === c.key;
+}
 // Gibt es Arbeit für diesen Träger? Liefert das Ende, zu dem er laufen soll.
 function findWork(c) {
   const ends = c.u <= c.sec.len / 2 ? [endA(c), endB(c)] : [endB(c), endA(c)];   // zuerst das nähere Ende
