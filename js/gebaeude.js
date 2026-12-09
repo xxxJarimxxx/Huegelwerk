@@ -20,6 +20,7 @@ function whyNot(x, y, size, oreType) {
   for (const [a, b] of pts) if (roadDeg[idx(a, b)]) return 'Hier verläuft ein Weg';
   for (const [a, b] of [...pts, flag]) if (tree[idx(a, b)] > 0) return 'Hier stehen Bäume im Weg';
   for (const [a, b] of [...pts, flag]) if (rock[idx(a, b)] > 0) return 'Hier liegen Felsen im Weg';
+  for (const [a, b] of [...pts, flag]) if (crop[idx(a, b)] > 0) return 'Hier ist ein Getreidefeld';
   if (oreType) {                                     // Bergwerk: nur im Bergland und nur auf dem passenden Rohstoff
     for (const [a, b] of pts) for (const t of trisAround(a, b))
       if (!TERRAIN[t].mine) return 'Bergwerke gehören ins Bergland';
@@ -98,7 +99,7 @@ const costText = cost => Object.keys(cost).map(k => `${cost[k]} ${GOODS[k].name}
 // Die Baustelle ist fertig: Das Gebäude beginnt zu arbeiten
 function finishBuilding(b, quiet) {
   b.site = null;
-  if (b.type === 'woodcutter' || b.type === 'forester' || b.type === 'quarry') workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
+  if (['woodcutter', 'forester', 'quarry', 'farm'].includes(b.type)) workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
   if (!quiet) toast(BUILDING_TYPES[b.type].name + ' ist fertig gebaut', true);
 }
 // Zu Spielbeginn: das Hauptlager mit Startvorrat möglichst nahe der Kartenmitte

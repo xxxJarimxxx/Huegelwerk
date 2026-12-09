@@ -87,6 +87,11 @@ function draw() {
       ctx.fillStyle = '#fff'; ctx.fillText(h, px(x, y), py(x, y) + 0.5);
     }
   }
+  // Getreidefelder flach auf dem Boden: jung grün, reif goldgelb, mit Furchen
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = idx(x, y);
+    if (crop[i] > 0) drawCrop(i, x, y);
+  }
   // Arbeitsbereich des angetippten Gebäudes bzw. Suchbereich des Geologen leicht farbig unterlegen
   const selB = selected && buildings.find(b => b.id === selected);
   const area = selB && workArea(selB);
@@ -212,6 +217,22 @@ function drawMarker(i, X, Y) {
   ctx.fillStyle = ORES[o].col; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.8;
   ctx.fillRect(X - 3.5 * big, Y - 14 * big, 7 * big, 5 * big); ctx.strokeRect(X - 3.5 * big, Y - 14 * big, 7 * big, 5 * big);
 }
+function drawCrop(i, x, y) {
+  const X = px(x, y), Y = py(x, y), c = crop[i];
+  const order = [0, 2, 3, 1, 5, 4];                          // links, oben links, oben rechts, rechts, unten rechts, unten links
+  const nb = neighbors(x, y);
+  ctx.beginPath();
+  order.forEach((k, n) => { const [a, b] = nb[k]; const vx = X + (px(a, b) - X) * 0.48, vy = Y + (py(a, b) - Y) * 0.48;
+    n ? ctx.lineTo(vx, vy) : ctx.moveTo(vx, vy); });
+  ctx.closePath();
+  const g = [Math.round(110 + 116 * c), Math.round(160 + 32 * c), Math.round(60 + 19 * c)];
+  ctx.fillStyle = `rgb(${g[0]},${g[1]},${g[2]})`; ctx.fill();
+  ctx.strokeStyle = 'rgba(80,60,20,0.45)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = c >= 1 ? 'rgba(150,110,30,0.7)' : 'rgba(60,100,30,0.55)'; ctx.lineWidth = 0.7;
+  ctx.beginPath();                                               // Furchen / Halme
+  for (let k = -2; k <= 2; k++) { ctx.moveTo(X - 7 + k * 1.5, Y + k * 1.6); ctx.lineTo(X + 7 + k * 1.5, Y + k * 1.6 - 2.5); }
+  ctx.stroke();
+}
 // Bereich (Menge von Punkten) halbtransparent füllen und mit einer Randlinie umziehen
 function drawArea(area, [r, g, b]) {
   const edges = new Map(), fill = new Path2D();
@@ -282,7 +303,7 @@ function drawTree(i, X, Y) {
   ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
 }
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
-const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0' };
+const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a' };
 function drawWorker(wk, X, Y) {
   const moving = !['work', 'wait', 'build'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
@@ -363,6 +384,18 @@ function drawBuilding(b) {
   }
   ctx.globalAlpha = 1;
 }
+// Brunnen: runder Steinrand, zwei Pfosten, kleines Dach
+function drawWell(b, X, Y) {
+  ctx.fillStyle = b.ghost && !b.ok ? '#c33' : '#9a958c';
+  ctx.beginPath(); ctx.ellipse(X, Y - 3, 8, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(X - 8, Y - 9, 16, 6);
+  ctx.fillStyle = '#b8b3aa'; ctx.beginPath(); ctx.ellipse(X, Y - 9, 8, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a5d8f'; ctx.beginPath(); ctx.ellipse(X, Y - 9, 5.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(X - 6, Y - 8); ctx.lineTo(X - 6, Y - 20); ctx.moveTo(X + 6, Y - 8); ctx.lineTo(X + 6, Y - 20); ctx.stroke();
+  ctx.fillStyle = '#6b4423';
+  ctx.beginPath(); ctx.moveTo(X - 10, Y - 19); ctx.lineTo(X, Y - 25); ctx.lineTo(X + 10, Y - 19); ctx.closePath(); ctx.fill();
+}
 // Gelieferte Baustoffe als kleine Stapel (Bretter hell, Steine grau)
 function drawMaterial(b, X, Y) {
   let k = 0;
@@ -384,6 +417,7 @@ function drawProgressBar(b, X, Y, w) {
 }
 // Wand, Dach und Tür eines Gebäudes
 function drawHouseBody(b, T, bx, by, w, h, roofH) {
+  if (b.type === 'well') return drawWell(b, bx, by);
   ctx.fillStyle = b.ghost && !b.ok ? '#c33' : T.wall;
   ctx.fillRect(bx - w / 2, by - h, w, h);
   ctx.fillStyle = b.ghost && !b.ok ? '#811' : T.roof;
@@ -395,6 +429,18 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
     ctx.fillStyle = '#5a3a1e'; ctx.fillRect(bx - 5, by - 10, 10, 10);
     ctx.fillStyle = '#120c08'; ctx.fillRect(bx - 3.5, by - 8.5, 7, 8.5);
   } else { ctx.fillStyle = 'rgba(40,20,5,0.8)'; ctx.fillRect(bx - 2.5, by - 7, 5, 7); }
+  if (b.type === 'mill' && !b.site && !b.ghost) {                     // Windmühlenflügel drehen sich
+    const cx = bx + w / 2 - 4, cy = by - h - 2, a = performance.now() / 900;
+    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 1.5; ctx.fillStyle = 'rgba(245,240,225,0.9)';
+    for (let k = 0; k < 4; k++) {
+      const ang = a + k * Math.PI / 2, ex = cx + Math.cos(ang) * 15, ey = cy + Math.sin(ang) * 15;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+      const nx = -Math.sin(ang) * 3, ny = Math.cos(ang) * 3;
+      ctx.beginPath(); ctx.moveTo(cx + (ex - cx) * 0.35, cy + (ey - cy) * 0.35); ctx.lineTo(ex, ey); ctx.lineTo(ex + nx, ey + ny);
+      ctx.lineTo(cx + (ex - cx) * 0.35 + nx, cy + (ey - cy) * 0.35 + ny); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
+  }
   if (b.type === 'hq') {                                               // Wimpel auf dem Hauptlager
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx, by - h - roofH); ctx.lineTo(bx, by - h - roofH - 10); ctx.stroke();

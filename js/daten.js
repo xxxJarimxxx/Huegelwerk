@@ -76,6 +76,11 @@ const BUILDING_TYPES = {
   mineIron:    { name: 'Eisenbergwerk',   size: 1, wall: '#77716a', roof: '#8a3b22', ore: 2, good: 'ironore', cost: { board: 3, stone: 1 } },
   mineGold:    { name: 'Goldbergwerk',    size: 1, wall: '#77716a', roof: '#c9a227', ore: 3, good: 'gold',    cost: { board: 3, stone: 1 } },
   mineGranite: { name: 'Granitbergwerk',  size: 1, wall: '#77716a', roof: '#b9b5ad', ore: 4, good: 'stone',   cost: { board: 3, stone: 1 } },
+  // Nahrung, Teil 1: Getreide -> Mehl, Mehl + Wasser -> Brot
+  farm:       { name: 'Bauernhof',      size: 2, wall: '#d9c48f', roof: '#9a3b2a', radius: 3, area: [250, 220, 90], cost: { board: 3, stone: 2 } },
+  well:       { name: 'Brunnen',        size: 1, wall: '#a9a39a', roof: '#6b4423', cost: { board: 2 } },
+  mill:       { name: 'Mühle',          size: 2, wall: '#e6dcc4', roof: '#7a5a3a', cost: { board: 3, stone: 3 } },
+  bakery:     { name: 'Bäckerei',       size: 2, wall: '#e0b98a', roof: '#a0522d', cost: { board: 3, stone: 3 } },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
@@ -136,6 +141,10 @@ const FOODS = ['bread', 'fish', 'meat'];
 const GEO_RADIUS = 8;                        // so viele Schritte weit sucht der Geologe um seine Flagge
 let geoPreview = -1;                         // Flagge, deren Suchbereich gerade angezeigt wird
 const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
+// Getreidefelder: crop[i] = 0 kein Feld, 0..1 wächst, 1 reif (erntebereit)
+let crop = new Float32Array(MAP_W * MAP_H);
+let cropGrowing = new Set();
+const CROP_GROW_TIME = 45;   // Sekunden, bis ein Feld reif ist
 // Warenarten
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },
@@ -144,6 +153,9 @@ const GOODS = {
   coal:    { name: 'Kohle',      color: '#2b2b2b' },
   ironore: { name: 'Eisenerz',   color: '#9a4b2e' },
   gold:    { name: 'Gold',       color: '#e8c234' },
+  grain:   { name: 'Getreide',   color: '#e3c65a' },
+  flour:   { name: 'Mehl',       color: '#f4f0e6' },
+  water:   { name: 'Wasser',     color: '#4a90d9' },
   bread:   { name: 'Brot',       color: '#c98a3c' },
   fish:    { name: 'Fisch',      color: '#86b8cc' },
   meat:    { name: 'Fleisch',    color: '#b5473a' }

@@ -35,7 +35,7 @@ button:focus-visible{outline:3px solid #fff}
 .menu-tools{display:flex;flex-direction:column;gap:6px}
 .menu-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .menu-group{display:flex;flex-direction:column;gap:6px}
-.menu-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px;border-top:1px solid #0006;padding-top:8px}
+.menu-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px;border-top:1px solid #0006;padding-top:8px}
 .menu .menu-tabs button{background:#6b5236;color:var(--ink);box-shadow:none;font-size:13px;min-height:40px;padding:0 6px;justify-content:center;text-align:center;line-height:1.1}
 .menu .menu-tabs button[aria-selected=true]{background:#f3e6c8;color:var(--wood);outline:2px solid var(--accent)}
 .menu.closed .menu-tools{display:none}

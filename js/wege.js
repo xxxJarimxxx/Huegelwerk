@@ -22,6 +22,7 @@ function stepProblem(a, b) {
   if (occupied[b] && !flagOwner[b]) return 'Dort steht ein Gebäude';
   if (tree[b] > 0) return 'Dort steht ein Baum';
   if (rock[b] > 0) return 'Dort liegt ein Felsen';
+  if (crop[b] > 0) return 'Dort ist ein Getreidefeld';
   return '';
 }
 // Kürzesten erlaubten Weg vom Punkt 'from' zum Punkt 'to' suchen (Breitensuche).

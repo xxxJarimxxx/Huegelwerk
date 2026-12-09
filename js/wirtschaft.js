@@ -118,7 +118,17 @@ const isStore = b => (b.type === 'storehouse' || b.type === 'hq') && !b.site;
 // Wie viele Stück dieser Ware fehlen der Baustelle noch (geliefert + unterwegs abgezogen)?
 const siteMissing = (b, type) => b.site ? (BUILDING_TYPES[b.type].cost[type] || 0) - (b.site.have[type] || 0) - inbound(b, type) : 0;
 // Wer nimmt diese Ware? Zuerst Baustellen, dann Verarbeiter, die noch Platz haben, sonst das nächste Lager.
-const NEEDS = { sawmill: { log: 4 } };       // Gebäude: Ware -> wie viele höchstens im Vorrat
+// Verarbeiter: aus den Zutaten (in) wird nach 'time' Sekunden eine Ware (out). Ohne Zutaten = Brunnen.
+const RECIPES = {
+  sawmill: { in: { log: 1 },              out: 'board', time: 5, verb: 'sägt Bretter' },
+  well:    { in: {},                      out: 'water', time: 8, verb: 'schöpft Wasser' },
+  mill:    { in: { grain: 1 },            out: 'flour', time: 6, verb: 'mahlt Mehl' },
+  bakery:  { in: { flour: 1, water: 1 },  out: 'bread', time: 7, verb: 'backt Brot' }
+};
+const NEEDS = {};                             // Gebäude: Ware -> wie viele höchstens im Vorrat
+for (const k in RECIPES) if (Object.keys(RECIPES[k].in).length) {
+  NEEDS[k] = {}; for (const g in RECIPES[k].in) NEEDS[k][g] = 4;
+}
 for (const k in BUILDING_TYPES) if (BUILDING_TYPES[k].ore) NEEDS[k] = { bread: 1, fish: 1, meat: 1 };   // Bergwerke: Nahrung
 function chooseDest(type, from) {
   let best = null, bestD = Infinity;
@@ -256,6 +266,18 @@ const GATHER = {
   quarry: { good: 'stone', time: 5, find: i => rock[i] > 0, take: i => { if (--rock[i] === 0) computeSpots(); },
     going: 'geht zu einem Felsen', working: 'schlägt Steine', none: 'findet keine Felsen in der Nähe' }
 };
+// Bauer: erntet reife Felder; gibt es keins, sät er ein neues Feld in der Nähe des Hofes
+const sowable = i => treeGround(i) && tree[i] === 0 && !rock[i] && !crop[i] && !occupied[i] && !roadDeg[i] &&
+  !nbIdx(i).some(n => flagOwner[n] || roadDeg[n]);
+function farmerChoose(wk, b, fl) {
+  const R = BUILDING_TYPES.farm.radius;
+  let path = goodsAt(fl) < 6 ? walkTo(fl, R, i => crop[i] >= 1 && !reserved.has(i)) : null;
+  wk.job = 'harvest';
+  if (!path) { path = walkTo(fl, R, i => sowable(i) && !reserved.has(i)); wk.job = 'sow'; }
+  if (!path) { b.status = [...cropGrowing].length ? 'wartet, bis das Getreide reif ist' : 'findet keinen freien Platz für Felder'; return; }
+  wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
+  wk.state = 'out'; b.status = wk.job === 'harvest' ? 'geht ernten' : 'geht säen';
+}
 function updateWorker(wk, dt) {
   const b = buildings.find(o => o.id === wk.bld);
   if (!b) return;
@@ -264,6 +286,7 @@ function updateWorker(wk, dt) {
     wk.timer -= dt;
     if (wk.timer > 0) return;
     wk.timer = 3;
+    if (wk.kind === 'farm') return farmerChoose(wk, b, fl);
     const G = GATHER[wk.kind];
     if (G) {
       if (goodsAt(fl) >= 6) { b.status = `wartet: vor der Tür liegen zu viele ${GOODS[G.good].name}`; return; }
@@ -272,7 +295,7 @@ function updateWorker(wk, dt) {
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
       wk.state = 'out'; b.status = G.going;
     } else {
-      const path = walkTo(fl, BUILDING_TYPES.forester.radius, i => tree[i] === 0 && !rock[i] && treeGround(i) && !reserved.has(i) && !occupied[i] && !roadDeg[i] &&
+      const path = walkTo(fl, BUILDING_TYPES.forester.radius, i => tree[i] === 0 && !rock[i] && !crop[i] && treeGround(i) && !reserved.has(i) && !occupied[i] && !roadDeg[i] &&
         !nbIdx(i).some(n => occupied[n] || roadDeg[n]));
       if (!path) { b.status = 'findet keinen freien Platz zum Pflanzen'; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
@@ -281,8 +304,8 @@ function updateWorker(wk, dt) {
   } else if (wk.state === 'out') {
     if (!walk(wk, dt, false)) return;
     const G = GATHER[wk.kind];
-    wk.state = 'work'; wk.timer = G ? G.time : 2.5;
-    b.status = G ? G.working : 'pflanzt einen Setzling';
+    wk.state = 'work'; wk.timer = G ? G.time : wk.job === 'harvest' ? 3 : 2.5;
+    b.status = G ? G.working : wk.job === 'harvest' ? 'erntet Getreide' : wk.job === 'sow' ? 'sät Getreide' : 'pflanzt einen Setzling';
   } else if (wk.state === 'work') {
     wk.timer -= dt; wk.phase += dt * 8;
     if (wk.timer > 0) return;
@@ -290,6 +313,10 @@ function updateWorker(wk, dt) {
     if (GATHER[wk.kind]) {
       const G = GATHER[wk.kind];
       if (G.find(wk.goal)) { G.take(wk.goal); wk.carry = G.good; }
+    } else if (wk.job === 'harvest') {
+      if (crop[wk.goal] >= 1) { crop[wk.goal] = 0; wk.carry = 'grain'; computeSpots(); }
+    } else if (wk.job === 'sow') {
+      if (sowable(wk.goal)) { crop[wk.goal] = 0.02; cropGrowing.add(wk.goal); computeSpots(); }
     } else if (tree[wk.goal] === 0 && !occupied[wk.goal] && !roadDeg[wk.goal]) {
       tree[wk.goal] = 0.02; growing.add(wk.goal); computeSpots();
     }
@@ -301,10 +328,10 @@ function updateWorker(wk, dt) {
     wk.timer -= dt;
     if (wk.timer > 0) return;
     if (wk.carry) { produce(b, wk.carry); wk.carry = null; }
-    wk.state = 'home'; wk.timer = GATHER[wk.kind] ? 2 : 4; b.status = 'ruht sich kurz aus';
+    wk.state = 'home'; wk.timer = GATHER[wk.kind] || wk.kind === 'farm' ? 2 : 4; b.status = 'ruht sich kurz aus';
   }
 }
-// Sägewerk: macht aus einem Baumstamm ein Brett
+// Gebäude: Baustellen, Bergwerke und Verarbeiter (Sägewerk, Brunnen, Mühle, Bäckerei)
 function updateBuilding(b, dt) {
   if (b.site) {
     const have = Object.values(b.site.have).reduce((a, c) => a + c, 0);
@@ -315,15 +342,18 @@ function updateBuilding(b, dt) {
   }
   const T = BUILDING_TYPES[b.type];
   if (T.ore) return updateMine(b, T, dt);
-  if (b.type !== 'sawmill') return;
+  const R = RECIPES[b.type];
+  if (!R) return;
   if (b.busy) {
     b.timer -= dt;
     if (b.timer > 0) return;
-    if (goodsAt(flagIdx(b)) >= 6) { b.status = 'wartet: vor der Tür liegen zu viele Bretter'; return; }
-    produce(b, 'board'); b.busy = false;
+    if (goodsAt(flagIdx(b)) >= 6) { b.status = `wartet: vor der Tür liegt zu viel ${GOODS[R.out].name}`; return; }
+    produce(b, R.out); b.busy = false;
   }
-  if ((b.input.log || 0) > 0) { b.input.log--; b.busy = true; b.timer = 5; b.status = 'sägt Bretter'; }
-  else b.status = 'wartet auf Baumstämme';
+  const missing = Object.keys(R.in).filter(g => (b.input[g] || 0) < R.in[g]);
+  if (missing.length) { b.status = 'wartet auf ' + missing.map(g => GOODS[g].name).join(' und '); return; }
+  for (const g in R.in) b.input[g] -= R.in[g];
+  b.busy = true; b.timer = R.time; b.status = R.verb;
 }
 // Bergwerk: Jede Mahlzeit (Brot, Fisch oder Fleisch) gibt Kraft für eine Ladung Rohstoff
 function updateMine(b, T, dt) {
@@ -383,6 +413,10 @@ function updateGeologist(wk, dt) {
   }
 }
 function updateEconomy(dt) {
+  for (const i of cropGrowing) {                               // Getreide wächst
+    crop[i] = Math.min(1, crop[i] + dt / CROP_GROW_TIME);
+    if (crop[i] >= 1) cropGrowing.delete(i);
+  }
   for (const i of growing) {                                   // Setzlinge wachsen
     tree[i] = Math.min(1, tree[i] + dt / TREE_GROW_TIME);
     if (tree[i] >= 1) growing.delete(i);
@@ -413,7 +447,10 @@ function buildingInfo(b) {
   }
   if (isStore(b)) t += ': ' + (Object.keys(b.stock).map(k => `${b.stock[k]} ${GOODS[k].name}`).join(', ') || 'noch leer');
   else if (T.ore) t += `: ${b.status || 'wartet'}` + (FOODS.some(f => b.input[f]) ? ` · Vorrat: ${FOODS.filter(f => b.input[f]).map(f => GOODS[f].name).join(', ')}` : '');
-  else if (b.type === 'sawmill') t += `: ${b.input.log || 0} Stämme im Vorrat, ${b.status}`;
+  else if (RECIPES[b.type]) {
+    const inv = Object.keys(RECIPES[b.type].in).map(g => `${b.input[g] || 0} ${GOODS[g].name}`);
+    t += ': ' + (inv.length ? `Vorrat ${inv.join(', ')} · ` : '') + (b.status || 'fängt gleich an');
+  }
   else t += ': ' + (b.status || 'ruht sich kurz aus');
   if (!roadDeg[flagIdx(b)]) t += ' – nicht an einen Weg angeschlossen!';
   return t;
