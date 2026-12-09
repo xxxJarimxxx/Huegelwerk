@@ -167,8 +167,20 @@ const RECIPES = {
   bakery:  { in: { flour: 1, water: 1 },  out: 'bread', time: 7, verb: 'backt Brot' },
   pigfarm: { in: { grain: 1, water: 1 },  out: 'pig',   time: 10, verb: 'zieht Schweine auf' },
   butcher: { in: { pig: 1 },              out: 'meat',  time: 6, verb: 'schlachtet' },
-  brewery: { in: { grain: 1, water: 1 },  out: 'beer',  time: 8, verb: 'braut Bier' }
+  brewery: { in: { grain: 1, water: 1 },  out: 'beer',  time: 8, verb: 'braut Bier' },
+  smelter: { in: { ironore: 1, coal: 1 }, out: 'iron',  time: 8, verb: 'schmilzt Eisen' },
+  mint:    { in: { gold: 1, coal: 1 },    out: 'coin',  time: 10, verb: 'prägt Münzen' },
+  toolsmith:   { in: { iron: 1, coal: 1 }, out: b => pickTool(), time: 10, verb: 'schmiedet' },
+  weaponsmith: { in: { iron: 1, coal: 1 }, out: 'weapon', time: 10, verb: 'schmiedet Waffen' }
 };
+// Die Schmiede macht das Werkzeug, von dem es gerade am wenigsten gibt (im Lager und unterwegs)
+function pickTool() {
+  const have = {};
+  for (const t of TOOLS) have[t] = 0;
+  for (const s of buildings) if (isStore(s)) for (const t of TOOLS) have[t] += s.stock[t] || 0;
+  for (const g of goods) if (g.type in have) have[g.type]++;
+  return TOOLS.reduce((a, t) => have[t] < have[a] ? t : a);
+}
 const NEEDS = {};                             // Gebäude: Ware -> wie viele höchstens im Vorrat
 for (const k in RECIPES) if (Object.keys(RECIPES[k].in).length) {
   NEEDS[k] = {}; for (const g in RECIPES[k].in) NEEDS[k][g] = 4;
@@ -181,7 +193,7 @@ const hasKey = (b, key) => key === 'food' ? FOODS.reduce((a, f) => a + (b.input[
 const inboundKey = (b, key) => goods.filter(g => g.dest === flagIdx(b) && needKey(g.type) === key).length;
 const storeHas = (s, key) => key === 'food' ? FOODS.some(f => s.stock[f] > 0) : s.stock[key] > 0;
 function chooseDest(type, from) {
-  let best = null, bestD = Infinity;
+  let best = null, bestD = Infinity, bestB = null;
   const key = needKey(type);
   for (const pass of ['site', 'use', 'store']) {
     for (const b of buildings) {
@@ -191,10 +203,14 @@ function chooseDest(type, from) {
       if (pass === 'store' && !isStore(b)) continue;
       let d = distTo(flagIdx(b)).get(from);
       // Verbraucher gerecht beliefern: wer weniger Vorrat hat, kommt zuerst dran
-      if (d !== undefined && pass === 'use') d += 1000 * (hasKey(b, key) + inboundKey(b, key)) / need;
-      if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); }
+      // und wer gerade erst etwas bekommen hat, stellt sich kurz hinten an (abwechselnd beliefern)
+      if (d !== undefined && pass === 'use') d += 1000 * (hasKey(b, key) + inboundKey(b, key)) / need + 60 * ((b.recent && b.recent[key]) || 0);
+      if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); bestB = b; }
     }
-    if (best !== null) return best;
+    if (best !== null) {
+      if (pass === 'use') { bestB.recent = bestB.recent || {}; bestB.recent[key] = (bestB.recent[key] || 0) + 1; }
+      return best;
+    }
   }
   return null;
 }
@@ -422,12 +438,13 @@ function updateBuilding(b, dt) {
     b.timer -= dt;
     if (b.timer > 0) return;
     if (goodsAt(flagIdx(b)) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
-    produce(b, R.out); b.busy = false;
+    produce(b, b.making || R.out); b.busy = false; b.making = null;
   }
   const missing = Object.keys(R.in).filter(g => (b.input[g] || 0) < R.in[g]);
   if (missing.length) { b.status = 'wartet auf ' + missing.map(g => GOODS[g].name).join(' und '); return; }
   for (const g in R.in) b.input[g] -= R.in[g];
   b.busy = true; b.timer = R.time; b.status = R.verb;
+  if (typeof R.out === 'function') { b.making = R.out(b); b.status = `${R.verb} ${GOODS[b.making].name}`; }
 }
 // Bergwerk: Jede Mahlzeit (Brot, Fisch oder Fleisch) gibt Kraft für eine Ladung Rohstoff
 function updateMine(b, T, dt) {
@@ -500,7 +517,10 @@ function updateEconomy(dt) {
   if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
   dispatchTimer -= dt;
-  if (dispatchTimer <= 0) { dispatchTimer = 1; dispatch(); updateStock(); }
+  if (dispatchTimer <= 0) {
+    dispatchTimer = 1; dispatch(); updateStock();
+    for (const b of buildings) if (b.recent) for (const k in b.recent) b.recent[k] *= 0.95;   // „gerade beliefert“ verblasst langsam
+  }
 }
 // Lageranzeige oben rechts: Summe aller Lagerhäuser
 const stockEl = document.getElementById('stock');
@@ -509,8 +529,10 @@ function updateStock() {
   for (const b of buildings) if (isStore(b)) for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
   const houses = buildings.filter(isStore).length;
   stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
-    Object.keys(GOODS).filter(k => ['log', 'board', 'stone'].includes(k) || total[k]).map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('') +
-    `<div class="food"><span>Nahrung gesamt</span><b>${FOODS.reduce((a, f) => a + (total[f] || 0), 0)}</b></div>`;
+    Object.keys(GOODS).filter(k => !GOODS[k].tool && (['log', 'board', 'stone'].includes(k) || total[k])).map(row).join('') +
+    `<div class="food"><span>Nahrung gesamt</span><b>${FOODS.reduce((a, f) => a + (total[f] || 0), 0)}</b></div>` +
+    (TOOLS.some(t => total[t]) ? `<h3>Werkzeuge</h3><div class="tools">${TOOLS.filter(t => total[t]).map(row).join('')}</div>` : '');
+  function row(k) { return `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`; }
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)
 function buildingInfo(b) {

@@ -21,3 +21,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Abend 7, Teil 2: Rohstoffe im Berg, Geologe, Bergwerke für Kohle, Eisenerz, Gold und Granit (brauchen Nahrung; Startvorrat im Hauptlager)
 - Abend 8, Teil 1: Bauernhof mit Getreidefeldern, Brunnen, Mühle, Bäckerei; Baumenü-Reiter Nahrung
 - Abend 8, Teil 2: Fischer, Jäger mit frei laufenden Tieren, Schweinezucht, Metzger, Brauerei; Bergwerke nehmen jede Nahrung (Brot, Fisch, Fleisch); Lageranzeige „Nahrung gesamt“
+- Abend 9, Teil 1: Eisenschmelze, Münzprägerei, Schmiede (11 Werkzeugarten, macht das seltenste zuerst), Schlosserei (Waffen); Baumenü-Reiter Metall; Rauch aus dem Schornstein; Abnehmer werden abwechselnd beliefert

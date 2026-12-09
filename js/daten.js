@@ -87,6 +87,11 @@ const BUILDING_TYPES = {
   pigfarm:    { name: 'Schweinezucht',  size: 2, wall: '#e3c3b0', roof: '#8a4a3a', cost: { board: 3, stone: 2 } },
   butcher:    { name: 'Schlachterei',   size: 1, wall: '#d6b4a6', roof: '#7a2a22', cost: { board: 2, stone: 1 } },
   brewery:    { name: 'Brauerei',       size: 2, wall: '#c9a46a', roof: '#5a3a1e', cost: { board: 3, stone: 2 } },
+  // Metall und Werkzeug (Abend 9): Erz + Kohle -> Eisen, Gold + Kohle -> Münzen, Eisen + Kohle -> Werkzeug bzw. Waffen
+  smelter:     { name: 'Eisenschmelze',  size: 2, wall: '#8c7f74', roof: '#4a3530', smoke: true, cost: { board: 3, stone: 3 } },
+  mint:        { name: 'Münzprägerei',   size: 2, wall: '#cfc29a', roof: '#8a6a1a', smoke: true, cost: { board: 3, stone: 3 } },
+  toolsmith:   { name: 'Schmiede',       size: 2, wall: '#a58a6a', roof: '#3d3d46', smoke: true, cost: { board: 3, stone: 2 } },
+  weaponsmith: { name: 'Schlosserei',    size: 2, wall: '#9a8f8f', roof: '#5a2222', smoke: true, cost: { board: 3, stone: 3 } },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
@@ -170,7 +175,23 @@ const GOODS = {
   pig:     { name: 'Schweine',   color: '#eaa8a2' },
   beer:    { name: 'Bier',       color: '#d9952b' },
   fish:    { name: 'Fisch',      color: '#86b8cc' },
-  meat:    { name: 'Fleisch',    color: '#b5473a' }
+  meat:    { name: 'Fleisch',    color: '#b5473a' },
+  iron:    { name: 'Eisen',      color: '#6f7d8c' },
+  coin:    { name: 'Münzen',     color: '#f0d050' },
+  weapon:  { name: 'Waffen',     color: '#c0c8d0' },
+  // Werkzeuge (tool: true) – jede Berufsgruppe braucht ihr eigenes (ab Abend 9, Teil 2)
+  axe:     { name: 'Axt',        color: '#b07040', tool: true },
+  saw:     { name: 'Säge',       color: '#d0d4d8', tool: true },
+  shovel:  { name: 'Schaufel',   color: '#8a6a4a', tool: true },
+  pick:    { name: 'Spitzhacke', color: '#7a8088', tool: true },
+  hammer:  { name: 'Hammer',     color: '#5a4a3a', tool: true },
+  scythe:  { name: 'Sense',      color: '#c8c0a0', tool: true },
+  rod:     { name: 'Angel',      color: '#7aa0b0', tool: true },
+  bow:     { name: 'Bogen',      color: '#8a5a2a', tool: true },
+  cleaver: { name: 'Beil',       color: '#a04030', tool: true },
+  rollpin: { name: 'Nudelholz',  color: '#e0c090', tool: true },
+  tongs:   { name: 'Zange',      color: '#505860', tool: true }
 };
+const TOOLS = Object.keys(GOODS).filter(k => GOODS[k].tool);
 const idx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;

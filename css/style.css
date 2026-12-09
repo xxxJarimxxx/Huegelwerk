@@ -32,11 +32,13 @@ button:focus-visible{outline:3px solid #fff}
 .stock div{display:flex;justify-content:space-between;gap:14px}
 .stock b{font-variant-numeric:tabular-nums}
 .stock .food{border-top:1px solid #fff4;margin-top:4px;padding-top:4px;font-weight:800}
+.stock h3{margin:6px 0 2px;font-size:13px;font-weight:800;border-top:1px solid #fff4;padding-top:4px}
+.stock .tools{display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;font-size:12px}
 .stock i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;border:1px solid #0008}
 .menu-tools{display:flex;flex-direction:column;gap:6px}
 .menu-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .menu-group{display:flex;flex-direction:column;gap:6px}
-.menu-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px;border-top:1px solid #0006;padding-top:8px}
+.menu-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:4px;border-top:1px solid #0006;padding-top:8px}
 .menu .menu-tabs button{background:#6b5236;color:var(--ink);box-shadow:none;font-size:13px;min-height:40px;padding:0 6px;justify-content:center;text-align:center;line-height:1.1}
 .menu .menu-tabs button[aria-selected=true]{background:#f3e6c8;color:var(--wood);outline:2px solid var(--accent)}
 .menu.closed .menu-tools{display:none}
@@ -49,6 +51,7 @@ button:focus-visible{outline:3px solid #fff}
   .menu{left:8px;padding:6px;gap:5px;max-width:calc(100vw - 76px)}
   .menu-tools,.menu-row,.menu-group{gap:5px}
   .menu-group{display:grid;grid-template-columns:1fr 1fr}
+  .menu-tabs{grid-template-columns:repeat(3,1fr)}
   .menu .menu-tabs button{font-size:12px;min-height:38px;padding:0 4px}
   .menu button{font-size:13px;min-height:40px;padding:0 8px;gap:6px}
   .menu button small{display:none}

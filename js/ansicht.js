@@ -461,6 +461,19 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
     }
     ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
   }
+  if (T.smoke && !b.site) {                                            // Schornstein, raucht während der Arbeit
+    const cx = bx + w / 2 - 6, top = by - h - roofH * 0.55;
+    ctx.fillStyle = '#5a4a44'; ctx.fillRect(cx - 2.5, top - 8, 5, 10);
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeRect(cx - 2.5, top - 8, 5, 10);
+    if (b.busy && !b.ghost) {
+      const t = performance.now() / 1000;
+      for (let k = 0; k < 3; k++) {
+        const f = (t * 0.6 + k / 3) % 1;
+        ctx.fillStyle = `rgba(200,200,200,${0.55 * (1 - f)})`;
+        ctx.beginPath(); ctx.arc(cx + Math.sin(f * 4 + k) * 3 + f * 4, top - 10 - f * 16, 2 + f * 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
   if (b.type === 'hq') {                                               // Wimpel auf dem Hauptlager
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx, by - h - roofH); ctx.lineTo(bx, by - h - roofH - 10); ctx.stroke();
