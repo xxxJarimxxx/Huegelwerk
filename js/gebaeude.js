@@ -56,6 +56,7 @@ function demolish(id) {
   // Waren auf dem Weg zu diesem Gebäude haben kein Ziel mehr
   for (const g of goods) if (g.dest === fl) g.dest = null;       // suchen sich ein neues Ziel
   for (const wk of workers) if (wk.bld === id && wk.goal !== undefined) reserved.delete(wk.goal);
+  for (const wk of workers) if (wk.bld === id && wk.prey) { const a = animals.find(o => o.id === wk.prey); if (a) a.hunted = false; }
   workers = workers.filter(wk => wk.bld !== id);
   if (selected === id) selected = 0;
   // Schon gelieferte Baustoffe einer Baustelle gehen zurück ins Lager
@@ -99,7 +100,7 @@ const costText = cost => Object.keys(cost).map(k => `${cost[k]} ${GOODS[k].name}
 // Die Baustelle ist fertig: Das Gebäude beginnt zu arbeiten
 function finishBuilding(b, quiet) {
   b.site = null;
-  if (['woodcutter', 'forester', 'quarry', 'farm'].includes(b.type)) workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
+  if (['woodcutter', 'forester', 'quarry', 'farm', 'fisher', 'hunter'].includes(b.type)) workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
   if (!quiet) toast(BUILDING_TYPES[b.type].name + ' ist fertig gebaut', true);
 }
 // Zu Spielbeginn: das Hauptlager mit Startvorrat möglichst nahe der Kartenmitte

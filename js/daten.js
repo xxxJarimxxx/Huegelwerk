@@ -81,6 +81,12 @@ const BUILDING_TYPES = {
   well:       { name: 'Brunnen',        size: 1, wall: '#a9a39a', roof: '#6b4423', cost: { board: 2 } },
   mill:       { name: 'Mühle',          size: 2, wall: '#e6dcc4', roof: '#7a5a3a', cost: { board: 3, stone: 3 } },
   bakery:     { name: 'Bäckerei',       size: 2, wall: '#e0b98a', roof: '#a0522d', cost: { board: 3, stone: 3 } },
+  // Nahrung, Teil 2
+  fisher:     { name: 'Fischerhütte',   size: 1, wall: '#7d9fb3', roof: '#3d5a6e', radius: 7,  area: [90, 170, 255], cost: { board: 2 } },
+  hunter:     { name: 'Jägerhütte',     size: 1, wall: '#8a7a52', roof: '#4a4a22', radius: 10, area: [170, 200, 90], cost: { board: 2 } },
+  pigfarm:    { name: 'Schweinezucht',  size: 2, wall: '#e3c3b0', roof: '#8a4a3a', cost: { board: 3, stone: 2 } },
+  butcher:    { name: 'Schlachterei',   size: 1, wall: '#d6b4a6', roof: '#7a2a22', cost: { board: 2, stone: 1 } },
+  brewery:    { name: 'Brauerei',       size: 2, wall: '#c9a46a', roof: '#5a3a1e', cost: { board: 3, stone: 2 } },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
@@ -145,6 +151,10 @@ const TREE_GROW_TIME = 60;   // Sekunden, bis ein Setzling ausgewachsen ist
 let crop = new Float32Array(MAP_W * MAP_H);
 let cropGrowing = new Set();
 const CROP_GROW_TIME = 45;   // Sekunden, bis ein Feld reif ist
+// Wildtiere für den Jäger: { i: Punkt, from: vorheriger Punkt, t: 0..1 Laufanteil, timer, hunted }
+let animals = [];
+let animalRespawn = [];      // Sekunden bis zum Nachwachsen erlegter Tiere
+const ANIMAL_COUNT = 30;
 // Warenarten
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },
@@ -157,6 +167,8 @@ const GOODS = {
   flour:   { name: 'Mehl',       color: '#f4f0e6' },
   water:   { name: 'Wasser',     color: '#4a90d9' },
   bread:   { name: 'Brot',       color: '#c98a3c' },
+  pig:     { name: 'Schweine',   color: '#eaa8a2' },
+  beer:    { name: 'Bier',       color: '#d9952b' },
   fish:    { name: 'Fisch',      color: '#86b8cc' },
   meat:    { name: 'Fleisch',    color: '#b5473a' }
 };

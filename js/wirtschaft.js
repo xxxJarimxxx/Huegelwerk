@@ -60,6 +60,40 @@ function rocksNearHQ(seed) {
   const c = ring[Math.floor(rnd() * ring.length)];
   for (const n of [c, ...nbIdx(c)]) if (rockGround(n) && !nbIdx(n).some(m => occupied[m]) && rnd() < 0.75) rock[n] = 4 + Math.floor(rnd() * 5);
 }
+// ---------- Wirtschaft: Wildtiere ----------
+const animalGround = i => heights[i] > WATER_LEVEL && walkable(i) && !occupied[i] && !trisAround(...P(i)).some(t => t === MOUNTAIN || t === SNOW);
+let nextAnimalId = 1;
+function spawnAnimal(rnd) {
+  for (let tries = 0; tries < 200; tries++) {
+    const i = Math.floor(rnd() * N);
+    if (!animalGround(i) || buildings.some(b => Math.abs(b.x - i % MAP_W) + Math.abs(b.y - Math.floor(i / MAP_W)) < 6)) continue;
+    animals.push({ id: nextAnimalId++, i, from: i, t: 1, timer: 1 + rnd() * 4, hunted: false, phase: 0 });
+    return;
+  }
+}
+function placeAnimals(seed) {
+  animals = []; animalRespawn = [];
+  let s2 = seed + 501;
+  const rnd = () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let k = 0; k < ANIMAL_COUNT; k++) spawnAnimal(rnd);
+}
+// Tiere ziehen langsam umher: alle paar Sekunden ein Schritt zu einem Nachbarpunkt
+function updateAnimals(dt) {
+  for (const a of animals) {
+    if (a.t < 1) { a.t = Math.min(1, a.t + dt / 1.2); a.phase += dt * 9; continue; }
+    if (a.hunted) continue;
+    a.timer -= dt;
+    if (a.timer > 0) continue;
+    a.timer = 2 + Math.random() * 5;
+    const opts = nbIdx(a.i).filter(n => animalGround(n) && !roadDeg[n] && Math.abs(heights[n] - heights[a.i]) <= 2);
+    if (opts.length) { a.from = a.i; a.i = opts[Math.floor(Math.random() * opts.length)]; a.t = 0; }
+  }
+  for (let k = animalRespawn.length - 1; k >= 0; k--) {          // erlegte Tiere wachsen woanders nach
+    animalRespawn[k] -= dt;
+    if (animalRespawn[k] <= 0) { animalRespawn.splice(k, 1); spawnAnimal(Math.random); }
+  }
+}
+
 // ---------- Wirtschaft: Bodenschätze ----------
 // Nur im Bergland (alle 6 Dreiecke rund um den Punkt). Jede Rohstoffart liegt in eigenen Adern.
 const mineGround = i => { const a = trisAround(...P(i)); return a.length === 6 && a.every(t => TERRAIN[t].mine); };
@@ -123,20 +157,30 @@ const RECIPES = {
   sawmill: { in: { log: 1 },              out: 'board', time: 5, verb: 'sägt Bretter' },
   well:    { in: {},                      out: 'water', time: 8, verb: 'schöpft Wasser' },
   mill:    { in: { grain: 1 },            out: 'flour', time: 6, verb: 'mahlt Mehl' },
-  bakery:  { in: { flour: 1, water: 1 },  out: 'bread', time: 7, verb: 'backt Brot' }
+  bakery:  { in: { flour: 1, water: 1 },  out: 'bread', time: 7, verb: 'backt Brot' },
+  pigfarm: { in: { grain: 1, water: 1 },  out: 'pig',   time: 10, verb: 'zieht Schweine auf' },
+  butcher: { in: { pig: 1 },              out: 'meat',  time: 6, verb: 'schlachtet' },
+  brewery: { in: { grain: 1, water: 1 },  out: 'beer',  time: 8, verb: 'braut Bier' }
 };
 const NEEDS = {};                             // Gebäude: Ware -> wie viele höchstens im Vorrat
 for (const k in RECIPES) if (Object.keys(RECIPES[k].in).length) {
   NEEDS[k] = {}; for (const g in RECIPES[k].in) NEEDS[k][g] = 4;
 }
-for (const k in BUILDING_TYPES) if (BUILDING_TYPES[k].ore) NEEDS[k] = { bread: 1, fish: 1, meat: 1 };   // Bergwerke: Nahrung
+// Gemeinsamer Nahrungsverteiler: Brot, Fisch und Fleisch zählen zusammen als „Nahrung“.
+// Bergwerke fordern einfach Nahrung an; geliefert wird, wovon im Lager am meisten da ist.
+for (const k in BUILDING_TYPES) if (BUILDING_TYPES[k].ore) NEEDS[k] = { food: 3 };
+const needKey = type => FOODS.includes(type) ? 'food' : type;
+const hasKey = (b, key) => key === 'food' ? FOODS.reduce((a, f) => a + (b.input[f] || 0), 0) : (b.input[key] || 0);
+const inboundKey = (b, key) => goods.filter(g => g.dest === flagIdx(b) && needKey(g.type) === key).length;
+const storeHas = (s, key) => key === 'food' ? FOODS.some(f => s.stock[f] > 0) : s.stock[key] > 0;
 function chooseDest(type, from) {
   let best = null, bestD = Infinity;
+  const key = needKey(type);
   for (const pass of ['site', 'use', 'store']) {
     for (const b of buildings) {
-      const need = !b.site && NEEDS[b.type] && NEEDS[b.type][type];
+      const need = !b.site && NEEDS[b.type] && NEEDS[b.type][key];
       if (pass === 'site' && siteMissing(b, type) <= 0) continue;
-      if (pass === 'use' && !(need && (b.input[type] || 0) + inbound(b, type) < need)) continue;
+      if (pass === 'use' && !(need && hasKey(b, key) + inboundKey(b, key) < need)) continue;
       if (pass === 'store' && !isStore(b)) continue;
       const d = distTo(flagIdx(b)).get(from);
       if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); }
@@ -174,10 +218,12 @@ function dispatch() {
 function supplyNeeds(b) {
   const fl = flagIdx(b), need = NEEDS[b.type];
   if (!roadDeg[fl]) return;
-  for (const type in need) {
-    if ((b.input[type] || 0) + inbound(b, type) >= need[type]) continue;
-    const s = nearestStore(fl, type);
+  for (const key in need) {
+    if (hasKey(b, key) + inboundKey(b, key) >= need[key]) continue;
+    const s = nearestStore(fl, key);
     if (!s) continue;
+    // Nahrung: die Sorte nehmen, von der dieses Lager am meisten hat
+    const type = key === 'food' ? FOODS.reduce((a, f) => (s.stock[f] || 0) > (s.stock[a] || 0) ? f : a) : key;
     s.stock[type]--;
     goods.push({ id: nextGoodId++, type, node: flagIdx(s), dest: fl, to: null, taken: false, color: GOODS[type].color });
   }
@@ -189,7 +235,7 @@ function nearestStore(fl, type) {
   let best = null, bestD = Infinity;
   const dist = distTo(fl);
   for (const s of buildings) {
-    if (!isStore(s) || (type && !(s.stock[type] > 0))) continue;
+    if (!isStore(s) || (type && !storeHas(s, type))) continue;
     const d = dist.get(flagIdx(s));
     if (d !== undefined && d < bestD) { bestD = d; best = s; }
   }
@@ -259,10 +305,14 @@ function walk(wk, dt, backwards) {
   wk.phase += dt * 10;
   return wk.u === end;
 }
+// Ufer: begehbarer Punkt direkt neben Wasser
+const isShore = i => heights[i] > WATER_LEVEL && walkable(i) && !occupied[i] && nbIdx(i).some(n => heights[n] <= WATER_LEVEL);
 // Sammler: gehen zu einer Fundstelle, arbeiten dort und bringen eine Ware nach Hause
 const GATHER = {
   woodcutter: { good: 'log', time: 4, find: i => tree[i] >= 1, take: i => { tree[i] = 0; computeSpots(); },
     going: 'geht zu einem Baum', working: 'fällt einen Baum', none: 'findet keine ausgewachsenen Bäume in der Nähe' },
+  fisher: { good: 'fish', time: 6, find: i => isShore(i), take: () => {},
+    going: 'geht ans Wasser', working: 'angelt', none: 'findet kein Ufer in der Nähe' },
   quarry: { good: 'stone', time: 5, find: i => rock[i] > 0, take: i => { if (--rock[i] === 0) computeSpots(); },
     going: 'geht zu einem Felsen', working: 'schlägt Steine', none: 'findet keine Felsen in der Nähe' }
 };
@@ -278,6 +328,17 @@ function farmerChoose(wk, b, fl) {
   wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
   wk.state = 'out'; b.status = wk.job === 'harvest' ? 'geht ernten' : 'geht säen';
 }
+// Jäger: pirscht sich an ein Wildtier in der Nähe heran (das Tier bleibt dann stehen)
+function hunterChoose(wk, b, fl) {
+  if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Fleisch'; return; }
+  const free = new Map(animals.filter(a => !a.hunted && a.t >= 1).map(a => [a.i, a]));
+  const path = walkTo(fl, BUILDING_TYPES.hunter.radius, i => free.has(i));
+  if (!path) { b.status = 'findet kein Wild in der Nähe'; return; }
+  const a = free.get(path[path.length - 1]);
+  a.hunted = true; wk.prey = a.id; wk.job = 'hunt';
+  wk.path = path; wk.u = 0; wk.goal = path[path.length - 1];
+  wk.state = 'out'; b.status = 'geht auf die Jagd';
+}
 function updateWorker(wk, dt) {
   const b = buildings.find(o => o.id === wk.bld);
   if (!b) return;
@@ -287,6 +348,7 @@ function updateWorker(wk, dt) {
     if (wk.timer > 0) return;
     wk.timer = 3;
     if (wk.kind === 'farm') return farmerChoose(wk, b, fl);
+    if (wk.kind === 'hunter') return hunterChoose(wk, b, fl);
     const G = GATHER[wk.kind];
     if (G) {
       if (goodsAt(fl) >= 6) { b.status = `wartet: vor der Tür liegen zu viele ${GOODS[G.good].name}`; return; }
@@ -304,8 +366,8 @@ function updateWorker(wk, dt) {
   } else if (wk.state === 'out') {
     if (!walk(wk, dt, false)) return;
     const G = GATHER[wk.kind];
-    wk.state = 'work'; wk.timer = G ? G.time : wk.job === 'harvest' ? 3 : 2.5;
-    b.status = G ? G.working : wk.job === 'harvest' ? 'erntet Getreide' : wk.job === 'sow' ? 'sät Getreide' : 'pflanzt einen Setzling';
+    wk.state = 'work'; wk.timer = G ? G.time : wk.job === 'harvest' ? 3 : wk.job === 'hunt' ? 2 : 2.5;
+    b.status = G ? G.working : wk.job === 'harvest' ? 'erntet Getreide' : wk.job === 'sow' ? 'sät Getreide' : wk.job === 'hunt' ? 'legt an' : 'pflanzt einen Setzling';
   } else if (wk.state === 'work') {
     wk.timer -= dt; wk.phase += dt * 8;
     if (wk.timer > 0) return;
@@ -315,6 +377,9 @@ function updateWorker(wk, dt) {
       if (G.find(wk.goal)) { G.take(wk.goal); wk.carry = G.good; }
     } else if (wk.job === 'harvest') {
       if (crop[wk.goal] >= 1) { crop[wk.goal] = 0; wk.carry = 'grain'; computeSpots(); }
+    } else if (wk.job === 'hunt') {
+      const a = animals.find(o => o.id === wk.prey);
+      if (a) { animals = animals.filter(o => o !== a); animalRespawn.push(60); wk.carry = 'meat'; }
     } else if (wk.job === 'sow') {
       if (sowable(wk.goal)) { crop[wk.goal] = 0.02; cropGrowing.add(wk.goal); computeSpots(); }
     } else if (tree[wk.goal] === 0 && !occupied[wk.goal] && !roadDeg[wk.goal]) {
@@ -328,7 +393,7 @@ function updateWorker(wk, dt) {
     wk.timer -= dt;
     if (wk.timer > 0) return;
     if (wk.carry) { produce(b, wk.carry); wk.carry = null; }
-    wk.state = 'home'; wk.timer = GATHER[wk.kind] || wk.kind === 'farm' ? 2 : 4; b.status = 'ruht sich kurz aus';
+    wk.state = 'home'; wk.timer = GATHER[wk.kind] || wk.kind === 'farm' || wk.kind === 'hunter' ? 2 : 4; b.status = 'ruht sich kurz aus';
   }
 }
 // Gebäude: Baustellen, Bergwerke und Verarbeiter (Sägewerk, Brunnen, Mühle, Bäckerei)
@@ -413,6 +478,7 @@ function updateGeologist(wk, dt) {
   }
 }
 function updateEconomy(dt) {
+  updateAnimals(dt);
   for (const i of cropGrowing) {                               // Getreide wächst
     crop[i] = Math.min(1, crop[i] + dt / CROP_GROW_TIME);
     if (crop[i] >= 1) cropGrowing.delete(i);
@@ -434,7 +500,8 @@ function updateStock() {
   for (const b of buildings) if (isStore(b)) for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
   const houses = buildings.filter(isStore).length;
   stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
-    Object.keys(GOODS).filter(k => ['log', 'board', 'stone'].includes(k) || total[k]).map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('');
+    Object.keys(GOODS).filter(k => ['log', 'board', 'stone'].includes(k) || total[k]).map(k => `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`).join('') +
+    `<div class="food"><span>Nahrung gesamt</span><b>${FOODS.reduce((a, f) => a + (total[f] || 0), 0)}</b></div>`;
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)
 function buildingInfo(b) {

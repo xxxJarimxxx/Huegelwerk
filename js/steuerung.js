@@ -139,7 +139,8 @@ const GROUPS = [
 ];
 const GROUP_OF = { woodcutter: 'wood', forester: 'wood', sawmill: 'wood', quarry: 'wood',
   mineCoal: 'mine', mineIron: 'mine', mineGold: 'mine', mineGranite: 'mine', storehouse: 'roads',
-  farm: 'food', well: 'food', mill: 'food', bakery: 'food' };
+  farm: 'food', well: 'food', mill: 'food', bakery: 'food',
+  fisher: 'food', hunter: 'food', pigfarm: 'food', butcher: 'food', brewery: 'food' };
 const tools = [{ key: null, name: 'Nur ansehen', col: null }, { key: 'demolish', name: 'Abreißen', col: '#c8281e' }].concat(
   [{ key: 'geologist', name: 'Geologe schicken', col: '#7a4fa0', group: 'mine' }],
   Object.entries(BUILDING_TYPES).filter(([, T]) => !T.fixed)

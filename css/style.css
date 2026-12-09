@@ -31,6 +31,7 @@ button:focus-visible{outline:3px solid #fff}
 .stock h2{margin:0 0 4px;font-size:15px;font-weight:800}
 .stock div{display:flex;justify-content:space-between;gap:14px}
 .stock b{font-variant-numeric:tabular-nums}
+.stock .food{border-top:1px solid #fff4;margin-top:4px;padding-top:4px;font-weight:800}
 .stock i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;border:1px solid #0008}
 .menu-tools{display:flex;flex-direction:column;gap:6px}
 .menu-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}

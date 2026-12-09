@@ -185,6 +185,13 @@ function draw() {
     if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
     scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
   }
+  for (const a of animals) {                                         // Wildtiere
+    const [ax, ay] = P(a.from), [bx, by] = P(a.i);
+    if (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1) continue;
+    const X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * a.t, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * a.t;
+    const dir = px(bx, by) >= px(ax, ay) ? 1 : -1;
+    scene.push({ y: Y, draw: () => drawAnimal(a, X, Y, dir) });
+  }
   for (const c of carriers.values()) {
     const p = c.sec.path, k = Math.min(Math.floor(c.u), c.sec.len - 1), f = c.u - k;
     const [ax, ay] = P(p[k]), [bx, by] = P(p[k + 1]);
@@ -257,6 +264,19 @@ function drawArea(area, [r, g, b]) {
   }
   ctx.stroke();
 }
+// Wildtier: brauner Körper, heller Bauch, Kopf mit kleinem Geweih
+function drawAnimal(a, X, Y, dir) {
+  const leg = a.t < 1 ? Math.sin(a.phase) * 1.5 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X, Y, 5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a2f18'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X - 3, Y - 4); ctx.lineTo(X - 3 - leg, Y); ctx.moveTo(X + 3, Y - 4); ctx.lineTo(X + 3 + leg, Y); ctx.stroke();
+  ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.ellipse(X, Y - 5.5, 4.8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d8b48a'; ctx.beginPath(); ctx.ellipse(X, Y - 4.4, 3, 0.9, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a4c26'; ctx.beginPath(); ctx.ellipse(X + dir * 5, Y - 8.2, 1.9, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(X + dir * 3.5, Y - 6.5); ctx.lineTo(X + dir * 4.5, Y - 8.5); ctx.lineTo(X + dir * 3, Y - 6); ctx.fill();
+  ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.moveTo(X + dir * 5, Y - 9.5); ctx.lineTo(X + dir * 4, Y - 12); ctx.moveTo(X + dir * 5.4, Y - 9.5); ctx.lineTo(X + dir * 7, Y - 11.5); ctx.stroke();
+}
 // Welches Geologen-Schild liegt an dieser Weltposition? (Die Tafel steht über dem Punkt.)
 function markerAt(wx, wy) {
   const p = pickPoint(wx, wy);
@@ -303,7 +323,7 @@ function drawTree(i, X, Y) {
   ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
 }
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
-const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a' };
+const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a', fisher: '#3a6ea5', hunter: '#55602a' };
 function drawWorker(wk, X, Y) {
   const moving = !['work', 'wait', 'build'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
