@@ -63,10 +63,16 @@ function rocksNearHQ(seed) {
 // ---------- Wirtschaft: Wildtiere ----------
 const animalGround = i => heights[i] > WATER_LEVEL && walkable(i) && !occupied[i] && !trisAround(...P(i)).some(t => t === MOUNTAIN || t === SNOW);
 let nextAnimalId = 1;
-function spawnAnimal(rnd) {
+// near: Punkt, in dessen Umgebung (bis 10 Schritte) das Tier auftauchen soll – sonst irgendwo
+function spawnAnimal(rnd, near) {
   for (let tries = 0; tries < 200; tries++) {
-    const i = Math.floor(rnd() * N);
-    if (!animalGround(i) || buildings.some(b => Math.abs(b.x - i % MAP_W) + Math.abs(b.y - Math.floor(i / MAP_W)) < 6)) continue;
+    let i = Math.floor(rnd() * N);
+    if (near !== undefined) {
+      const [nx, ny] = P(near), x = nx + Math.floor(rnd() * 21) - 10, y = ny + Math.floor(rnd() * 21) - 10;
+      if (!inMap(x, y)) continue;
+      i = idx(x, y);
+    }
+    if (!animalGround(i) || buildings.some(b => Math.abs(b.x - i % MAP_W) + Math.abs(b.y - Math.floor(i / MAP_W)) < 4)) continue;
     animals.push({ id: nextAnimalId++, i, from: i, t: 1, timer: 1 + rnd() * 4, hunted: false, phase: 0 });
     return;
   }
@@ -88,9 +94,10 @@ function updateAnimals(dt) {
     const opts = nbIdx(a.i).filter(n => animalGround(n) && !roadDeg[n] && Math.abs(heights[n] - heights[a.i]) <= 2);
     if (opts.length) { a.from = a.i; a.i = opts[Math.floor(Math.random() * opts.length)]; a.t = 0; }
   }
-  for (let k = animalRespawn.length - 1; k >= 0; k--) {          // erlegte Tiere wachsen woanders nach
-    animalRespawn[k] -= dt;
-    if (animalRespawn[k] <= 0) { animalRespawn.splice(k, 1); spawnAnimal(Math.random); }
+  for (let k = animalRespawn.length - 1; k >= 0; k--) {          // erlegte Tiere: nach einer Minute wandert ein neues aus der Umgebung zu
+    const r = animalRespawn[k];
+    r.t -= dt;
+    if (r.t <= 0) { animalRespawn.splice(k, 1); spawnAnimal(Math.random, r.near); }
   }
 }
 
@@ -182,7 +189,9 @@ function chooseDest(type, from) {
       if (pass === 'site' && siteMissing(b, type) <= 0) continue;
       if (pass === 'use' && !(need && hasKey(b, key) + inboundKey(b, key) < need)) continue;
       if (pass === 'store' && !isStore(b)) continue;
-      const d = distTo(flagIdx(b)).get(from);
+      let d = distTo(flagIdx(b)).get(from);
+      // Verbraucher gerecht beliefern: wer weniger Vorrat hat, kommt zuerst dran
+      if (d !== undefined && pass === 'use') d += 1000 * (hasKey(b, key) + inboundKey(b, key)) / need;
       if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); }
     }
     if (best !== null) return best;
@@ -330,7 +339,7 @@ function farmerChoose(wk, b, fl) {
 }
 // Jäger: pirscht sich an ein Wildtier in der Nähe heran (das Tier bleibt dann stehen)
 function hunterChoose(wk, b, fl) {
-  if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Fleisch'; return; }
+  if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
   const free = new Map(animals.filter(a => !a.hunted && a.t >= 1).map(a => [a.i, a]));
   const path = walkTo(fl, BUILDING_TYPES.hunter.radius, i => free.has(i));
   if (!path) { b.status = 'findet kein Wild in der Nähe'; return; }
@@ -351,7 +360,7 @@ function updateWorker(wk, dt) {
     if (wk.kind === 'hunter') return hunterChoose(wk, b, fl);
     const G = GATHER[wk.kind];
     if (G) {
-      if (goodsAt(fl) >= 6) { b.status = `wartet: vor der Tür liegen zu viele ${GOODS[G.good].name}`; return; }
+      if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
       const path = walkTo(fl, BUILDING_TYPES[wk.kind].radius, i => G.find(i) && !reserved.has(i));
       if (!path) { b.status = G.none; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
@@ -379,7 +388,7 @@ function updateWorker(wk, dt) {
       if (crop[wk.goal] >= 1) { crop[wk.goal] = 0; wk.carry = 'grain'; computeSpots(); }
     } else if (wk.job === 'hunt') {
       const a = animals.find(o => o.id === wk.prey);
-      if (a) { animals = animals.filter(o => o !== a); animalRespawn.push(60); wk.carry = 'meat'; }
+      if (a) { animals = animals.filter(o => o !== a); animalRespawn.push({ t: 60, near: a.i }); wk.carry = 'meat'; }
     } else if (wk.job === 'sow') {
       if (sowable(wk.goal)) { crop[wk.goal] = 0.02; cropGrowing.add(wk.goal); computeSpots(); }
     } else if (tree[wk.goal] === 0 && !occupied[wk.goal] && !roadDeg[wk.goal]) {
@@ -412,7 +421,7 @@ function updateBuilding(b, dt) {
   if (b.busy) {
     b.timer -= dt;
     if (b.timer > 0) return;
-    if (goodsAt(flagIdx(b)) >= 6) { b.status = `wartet: vor der Tür liegt zu viel ${GOODS[R.out].name}`; return; }
+    if (goodsAt(flagIdx(b)) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
     produce(b, R.out); b.busy = false;
   }
   const missing = Object.keys(R.in).filter(g => (b.input[g] || 0) < R.in[g]);
@@ -426,7 +435,7 @@ function updateMine(b, T, dt) {
   if (b.busy) {
     b.timer -= dt;
     if (b.timer > 0) return;
-    if (goodsAt(flagIdx(b)) >= 6) { b.status = `wartet: vor der Tür liegt zu viel ${GOODS[T.good].name}`; return; }
+    if (goodsAt(flagIdx(b)) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
     produce(b, T.good); b.busy = false;
     if (oreAmt[i] > 0) oreAmt[i]--;
   }

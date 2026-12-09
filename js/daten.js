@@ -83,7 +83,7 @@ const BUILDING_TYPES = {
   bakery:     { name: 'Bäckerei',       size: 2, wall: '#e0b98a', roof: '#a0522d', cost: { board: 3, stone: 3 } },
   // Nahrung, Teil 2
   fisher:     { name: 'Fischerhütte',   size: 1, wall: '#7d9fb3', roof: '#3d5a6e', radius: 7,  area: [90, 170, 255], cost: { board: 2 } },
-  hunter:     { name: 'Jägerhütte',     size: 1, wall: '#8a7a52', roof: '#4a4a22', radius: 10, area: [170, 200, 90], cost: { board: 2 } },
+  hunter:     { name: 'Jägerhütte',     size: 1, wall: '#8a7a52', roof: '#4a4a22', radius: 14, area: [170, 200, 90], cost: { board: 2 } },
   pigfarm:    { name: 'Schweinezucht',  size: 2, wall: '#e3c3b0', roof: '#8a4a3a', cost: { board: 3, stone: 2 } },
   butcher:    { name: 'Schlachterei',   size: 1, wall: '#d6b4a6', roof: '#7a2a22', cost: { board: 2, stone: 1 } },
   brewery:    { name: 'Brauerei',       size: 2, wall: '#c9a46a', roof: '#5a3a1e', cost: { board: 3, stone: 2 } },
@@ -153,8 +153,8 @@ let cropGrowing = new Set();
 const CROP_GROW_TIME = 45;   // Sekunden, bis ein Feld reif ist
 // Wildtiere für den Jäger: { i: Punkt, from: vorheriger Punkt, t: 0..1 Laufanteil, timer, hunted }
 let animals = [];
-let animalRespawn = [];      // Sekunden bis zum Nachwachsen erlegter Tiere
-const ANIMAL_COUNT = 30;
+let animalRespawn = [];      // erlegte Tiere: { t: Sekunden bis Nachschub, near: wo es erlegt wurde }
+const ANIMAL_COUNT = 60;
 // Warenarten
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },
