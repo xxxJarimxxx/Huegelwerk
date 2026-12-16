@@ -95,7 +95,8 @@ const BUILDING_TYPES = {
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
-const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4 };   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
+const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4,
+  axe: 3, saw: 2, shovel: 2, pick: 4, hammer: 2, scythe: 2, rod: 2, bow: 1, cleaver: 1, rollpin: 1, tongs: 2 };   // + Startwerkzeug   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
 const BUILD_TIME_PER_UNIT = 3;                  // Sekunden Bauzeit je geliefertem Material
 let buildings = [];                         // { id, type, x, y, stock, input, site } – site: Baustelle oder null
 // Ein gemeinsames Warenlager: Alle Lagerhäuser und das Hauptlager teilen sich diesen einen Bestand
@@ -196,5 +197,14 @@ const GOODS = {
   tongs:   { name: 'Zange',      color: '#505860', tool: true }
 };
 const TOOLS = Object.keys(GOODS).filter(k => GOODS[k].tool);
+// Welches Werkzeug braucht der Arbeiter eines Gebäudes? (null = keins, er fängt einfach an)
+// Ein neuer Arbeiter kommt nur, wenn sein Werkzeug im Lager liegt – es wird dabei verbraucht.
+const WORKER_TOOL = {
+  woodcutter: 'axe', forester: 'shovel', sawmill: 'saw', quarry: 'pick',
+  mineCoal: 'pick', mineIron: 'pick', mineGold: 'pick', mineGranite: 'pick',
+  farm: 'scythe', well: null, mill: null, bakery: 'rollpin',
+  fisher: 'rod', hunter: 'bow', pigfarm: null, butcher: 'cleaver', brewery: null,
+  smelter: 'tongs', mint: 'tongs', toolsmith: 'hammer', weaponsmith: 'hammer'
+};
 const idx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;

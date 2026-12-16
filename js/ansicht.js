@@ -474,6 +474,13 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
       }
     }
   }
+  if (b.staffed === false && !b.ghost) {                               // Sprechblase: hier fehlt ein Arbeiter (Werkzeug)
+    const t = WORKER_TOOL[b.type], X = bx + w / 2, Y = by - h - roofH - 4;
+    ctx.fillStyle = '#fff8e8'; ctx.strokeStyle = '#7a1e14'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(X, Y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (t) { ctx.fillStyle = GOODS[t].color; ctx.fillRect(X - 3.5, Y - 3.5, 7, 7); ctx.strokeStyle = '#0008'; ctx.lineWidth = 1; ctx.strokeRect(X - 3.5, Y - 3.5, 7, 7); }
+    else { ctx.fillStyle = '#7a1e14'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', X, Y + 3.5); }
+  }
   if (b.type === 'hq') {                                               // Wimpel auf dem Hauptlager
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx, by - h - roofH); ctx.lineTo(bx, by - h - roofH - 10); ctx.stroke();

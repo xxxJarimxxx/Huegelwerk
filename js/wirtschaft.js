@@ -173,13 +173,27 @@ const RECIPES = {
   toolsmith:   { in: { iron: 1, coal: 1 }, out: b => pickTool(), time: 10, verb: 'schmiedet' },
   weaponsmith: { in: { iron: 1, coal: 1 }, out: 'weapon', time: 10, verb: 'schmiedet Waffen' }
 };
-// Die Schmiede macht das Werkzeug, von dem es gerade am wenigsten gibt (im Lager und unterwegs)
+// Die Schmiede macht zuerst Werkzeug, auf das ein Gebäude wartet; sonst das, von dem es
+// gerade am wenigsten gibt (im Lager und unterwegs)
 function pickTool() {
-  const have = {};
-  for (const t of TOOLS) have[t] = 0;
-  for (const t of TOOLS) have[t] += storeStock[t] || 0;
-  for (const g of goods) if (g.type in have) have[g.type]++;
-  return TOOLS.reduce((a, t) => have[t] < have[a] ? t : a);
+  const score = {};
+  for (const t of TOOLS) score[t] = storeStock[t] || 0;
+  for (const g of goods) if (g.type in score) score[g.type]++;
+  for (const b of buildings) if (b.staffed === false && WORKER_TOOL[b.type]) score[WORKER_TOOL[b.type]] -= 10;
+  return TOOLS.reduce((a, t) => score[t] < score[a] ? t : a);
+}
+// Arbeiter für ein fertiges Gebäude: kommt nur, wenn das passende Werkzeug im Lager liegt
+const GATHERERS = ['woodcutter', 'forester', 'quarry', 'farm', 'fisher', 'hunter'];
+function hireWorker(b) {
+  if (b.staffed || b.site) return;
+  const t = WORKER_TOOL[b.type], fl = flagIdx(b);
+  if (!roadDeg[fl] || !nearestStore(fl)) { b.status = 'wartet auf einen Arbeiter – kein Lager über die Wege erreichbar'; return; }
+  if (t) {
+    if (!(storeStock[t] > 0)) { b.status = `wartet auf einen Arbeiter – im Lager fehlt das Werkzeug: ${GOODS[t].name}`; return; }
+    storeStock[t]--;
+  }
+  b.staffed = true; b.tool = t; b.status = '';
+  if (GATHERERS.includes(b.type)) workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
 }
 const NEEDS = {};                             // Gebäude: Ware -> wie viele höchstens im Vorrat
 for (const k in RECIPES) if (Object.keys(RECIPES[k].in).length) {
@@ -241,7 +255,7 @@ function dispatch() {
     if (!valid) g.dest = chooseDest(g.type, g.node);
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
   }
-  for (const b of buildings) if (b.site) supplySite(b); else if (NEEDS[b.type]) supplyNeeds(b);
+  for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) supplyNeeds(b);
 }
 // Verarbeiter und Bergwerke holen sich, was ihnen fehlt, auch aus dem Lager
 function supplyNeeds(b) {
@@ -434,6 +448,7 @@ function updateBuilding(b, dt) {
       b.status = b.site.progress > 0 ? 'wird gebaut' : have < need ? 'wartet auf Baumaterial' : 'wartet auf den Bauarbeiter';
     return;
   }
+  if (b.staffed === false) return;                               // ohne Arbeiter steht alles still
   const T = BUILDING_TYPES[b.type];
   if (T.ore) return updateMine(b, T, dt);
   const R = RECIPES[b.type];
