@@ -108,34 +108,59 @@ function nextHop(node, dest) {
 const endA = c => c.sec.path[0], endB = c => c.sec.path[c.sec.len];
 const firstStep = (c, e) => e === endA(c) ? c.sec.path[1] : c.sec.path[c.sec.len - 1];
 const uOf = (c, e) => e === endA(c) ? 0 : c.sec.len;
-// Welchen Abschnitt nimmt eine Ware an Flagge e? Gibt es mehrere Wege Richtung Ziel,
-// gewinnt der mit der kürzesten erwarteten Zeit: Länge + Restweg + Warteschlange.
-// Jeder Abschnitt muss näher ans Ziel führen, damit keine Ware im Kreis läuft.
+// Welche Abschnitte beginnen an einer Flagge? (neu bestimmt, sobald das Wegenetz neu aufgebaut wurde)
+let secsAt = new Map(), secsFor = null;
+function sectionsAt(n) {
+  if (secsFor !== carriers) {
+    secsAt = new Map(); secsFor = carriers;
+    for (const c of carriers.values()) for (const e of new Set([endA(c), endB(c)])) {
+      if (!secsAt.has(e)) secsAt.set(e, []);
+      secsAt.get(e).push(c);
+    }
+  }
+  return secsAt.get(n) || [];
+}
+// Wie lange braucht ein Träger für den ganzen Abschnitt (Steigungen eingerechnet)?
+function secTime(c) {
+  if (c.sec.time === undefined) { let t = 0; for (let k = 0; k < c.sec.len; k++) t += stepTime(c.sec.path[k], c.sec.path[k + 1]); c.sec.time = t; }
+  return c.sec.time;
+}
+// Welchen Abschnitt nimmt eine Ware an Flagge e? Sie plant die ganze Strecke bis zum Ziel
+// über das Netz aus Flaggen und rechnet mit der erwarteten Zeit: Laufzeit jedes Abschnitts
+// plus Wartezeit, weil dort schon Waren auf den Träger warten (je Ware ein Hin- und Rückweg).
+// Ein verstopfter kurzer Weg verliert so gegen einen freien längeren Umweg.
+// Flaggen, an denen die Ware auf dieser Reise schon war, meidet sie – so läuft nichts im Kreis.
 function chooseVia(e, g) {
-  const dist = distTo(g.dest), here = dist.get(e);
-  if (here === undefined || here === 0) return null;
-  let best = null, bestCost = Infinity, shortest = Infinity;
-  const opts = [];
-  for (const c of carriers.values()) {
-    const a = endA(c), b = endB(c);
-    if (a === b || (a !== e && b !== e)) continue;
-    const far = a === e ? b : a, d = dist.get(far);
-    if (d === undefined || d >= here) continue;
-    const cost = c.sec.len + d;
-    shortest = Math.min(shortest, cost);
-    opts.push([c, cost]);
+  if (e === g.dest) return null;
+  const queue = new Map();                                       // "Abschnitt|Flagge" -> wartende Waren
+  for (const o of goods) if (o !== g && o.via && (o.node === o.viaAt || o.to === o.viaAt)) {
+    const k = o.via + '|' + o.viaAt; queue.set(k, (queue.get(k) || 0) + 1);
   }
-  for (const [c, cost] of opts) {
-    if (cost > shortest * 2 + 4) continue;                       // keine riesigen Umwege
-    const queue = goods.filter(o => o !== g && o.via === c.key && o.viaAt === e && (o.node === e || o.to === e)).length + (c.good ? 1 : 0);
-    const t = cost + queue * 2 * c.sec.len;                     // jede wartende Ware kostet einen Hin- und Rückweg
-    if (t < bestCost) { bestCost = t; best = c.key; }
-  }
-  return best;
+  const seen = g.seen || new Set();
+  const plan = avoid => {
+    const dist = new Map([[e, 0]]), first = new Map(), done = new Set();
+    for (;;) {
+      let u = -1, du = Infinity;
+      for (const [n, d] of dist) if (!done.has(n) && d < du) { du = d; u = n; }
+      if (u < 0) return null;
+      if (u === g.dest) return first.get(u);
+      done.add(u);
+      for (const c of sectionsAt(u)) {
+        const v = endA(c) === u ? endB(c) : endA(c);
+        if (v === u || done.has(v) || (avoid && seen.has(v))) continue;
+        const q = (queue.get(c.key + '|' + u) || 0) + (u === e && c.good ? 1 : 0);
+        const nd = du + secTime(c) * (1 + 2 * q);
+        if (nd < (dist.has(v) ? dist.get(v) : Infinity)) { dist.set(v, nd); first.set(v, u === e ? c.key : first.get(u)); }
+      }
+    }
+  };
+  const r = plan(true);
+  return r !== null ? r : plan(false);
 }
 // Muss diese Ware von Flagge e aus über diesen Abschnitt?
 function wantsThis(c, e, g) {
   if (g.dest === null) return false;
+  if (g.viaDest !== g.dest) g.seen = new Set();                   // neues Ziel: neue Reise
   if (g.viaAt !== e || g.viaDest !== g.dest || !carriers.has(g.via)) { g.via = chooseVia(e, g); g.viaAt = e; g.viaDest = g.dest; }
   return g.via === c.key;
 }
@@ -169,7 +194,8 @@ function updateCarrier(c, dt) {
     const g = goods.find(o => o.node === here && !o.taken && wantsThis(c, here, o));
     if (g) {
       const other = here === endA(c) ? endB(c) : endA(c);
-      g.taken = true; g.node = null; g.to = other; c.good = g; c.state = 'carry'; c.target = uOf(c, other); return;
+      g.taken = true; g.node = null; g.to = other; g.wait = 0; (g.seen || (g.seen = new Set())).add(here);
+      c.good = g; c.state = 'carry'; c.target = uOf(c, other); return;
     }
     if (goods.some(o => o.to === here && wantsThis(c, here, o))) return;   // Ware kommt gleich -> warten
     c.state = 'idle';

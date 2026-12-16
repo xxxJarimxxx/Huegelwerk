@@ -177,7 +177,7 @@ const RECIPES = {
 function pickTool() {
   const have = {};
   for (const t of TOOLS) have[t] = 0;
-  for (const s of buildings) if (isStore(s)) for (const t of TOOLS) have[t] += s.stock[t] || 0;
+  for (const t of TOOLS) have[t] += storeStock[t] || 0;
   for (const g of goods) if (g.type in have) have[g.type]++;
   return TOOLS.reduce((a, t) => have[t] < have[a] ? t : a);
 }
@@ -224,15 +224,19 @@ function deliverGood(g, here) {
   else b.input[g.type] = (b.input[g.type] || 0) + 1;
 }
 // Neue Ware an der Flagge eines Gebäudes ablegen
-const goodsAt = node => goods.filter(g => g.node === node).length;
+// Eigene fertige Waren, die noch vor der Tür liegen (durchreisende Waren anderer Gebäude zählen nicht)
+const ownGoodsAt = b => { const fl = flagIdx(b); return goods.filter(g => g.from === b.id && g.node === fl).length; };
 function produce(b, type) {
   const fl = flagIdx(b);
-  goods.push({ id: nextGoodId++, type, node: fl, dest: chooseDest(type, fl), to: null, taken: false, color: GOODS[type].color });
+  goods.push({ id: nextGoodId++, type, from: b.id, node: fl, dest: chooseDest(type, fl), to: null, taken: false, color: GOODS[type].color });
 }
 let dispatchTimer = 0;
 function dispatch() {
   for (const g of goods) {
     if (g.node === null || g.taken) continue;
+    // Wer länger an einer Flagge wartet, plant alle 3 Sekunden neu (vielleicht ist ein anderer Weg frei geworden)
+    g.wait = (g.wait || 0) + 1;
+    if (g.wait % 3 === 0) g.viaAt = null;
     const valid = g.dest !== null && flagOwner[g.dest] && (g.node === g.dest || nextHop(g.node, g.dest) >= 0);
     if (!valid) g.dest = chooseDest(g.type, g.node);
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
@@ -346,7 +350,7 @@ const sowable = i => treeGround(i) && tree[i] === 0 && !rock[i] && !crop[i] && !
   !nbIdx(i).some(n => flagOwner[n] || roadDeg[n]);
 function farmerChoose(wk, b, fl) {
   const R = BUILDING_TYPES.farm.radius;
-  let path = goodsAt(fl) < 6 ? walkTo(fl, R, i => crop[i] >= 1 && !reserved.has(i)) : null;
+  let path = ownGoodsAt(b) < 6 ? walkTo(fl, R, i => crop[i] >= 1 && !reserved.has(i)) : null;
   wk.job = 'harvest';
   if (!path) { path = walkTo(fl, R, i => sowable(i) && !reserved.has(i)); wk.job = 'sow'; }
   if (!path) { b.status = [...cropGrowing].length ? 'wartet, bis das Getreide reif ist' : 'findet keinen freien Platz für Felder'; return; }
@@ -355,7 +359,7 @@ function farmerChoose(wk, b, fl) {
 }
 // Jäger: pirscht sich an ein Wildtier in der Nähe heran (das Tier bleibt dann stehen)
 function hunterChoose(wk, b, fl) {
-  if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
+  if (ownGoodsAt(b) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
   const free = new Map(animals.filter(a => !a.hunted && a.t >= 1).map(a => [a.i, a]));
   const path = walkTo(fl, BUILDING_TYPES.hunter.radius, i => free.has(i));
   if (!path) { b.status = 'findet kein Wild in der Nähe'; return; }
@@ -376,7 +380,7 @@ function updateWorker(wk, dt) {
     if (wk.kind === 'hunter') return hunterChoose(wk, b, fl);
     const G = GATHER[wk.kind];
     if (G) {
-      if (goodsAt(fl) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
+      if (ownGoodsAt(b) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
       const path = walkTo(fl, BUILDING_TYPES[wk.kind].radius, i => G.find(i) && !reserved.has(i));
       if (!path) { b.status = G.none; return; }
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
@@ -437,7 +441,7 @@ function updateBuilding(b, dt) {
   if (b.busy) {
     b.timer -= dt;
     if (b.timer > 0) return;
-    if (goodsAt(flagIdx(b)) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
+    if (ownGoodsAt(b) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
     produce(b, b.making || R.out); b.busy = false; b.making = null;
   }
   const missing = Object.keys(R.in).filter(g => (b.input[g] || 0) < R.in[g]);
@@ -452,7 +456,7 @@ function updateMine(b, T, dt) {
   if (b.busy) {
     b.timer -= dt;
     if (b.timer > 0) return;
-    if (goodsAt(flagIdx(b)) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
+    if (ownGoodsAt(b) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
     produce(b, T.good); b.busy = false;
     if (oreAmt[i] > 0) oreAmt[i]--;
   }
@@ -525,9 +529,8 @@ function updateEconomy(dt) {
 // Lageranzeige oben rechts: Summe aller Lagerhäuser
 const stockEl = document.getElementById('stock');
 function updateStock() {
-  const total = {};
-  for (const b of buildings) if (isStore(b)) for (const k in b.stock) total[k] = (total[k] || 0) + b.stock[k];
   const houses = buildings.filter(isStore).length;
+  const total = houses ? storeStock : {};
   stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
     Object.keys(GOODS).filter(k => !GOODS[k].tool && (['log', 'board', 'stone'].includes(k) || total[k])).map(row).join('') +
     `<div class="food"><span>Nahrung gesamt</span><b>${FOODS.reduce((a, f) => a + (total[f] || 0), 0)}</b></div>` +
@@ -543,7 +546,7 @@ function buildingInfo(b) {
     t = `Baustelle ${T.name}: ${parts.join(', ')} · ${b.status}` + (b.site.progress > 0 ? ` (${Math.round(b.site.progress * 100)} %)` : '');
     return t;
   }
-  if (isStore(b)) t += ': ' + (Object.keys(b.stock).map(k => `${b.stock[k]} ${GOODS[k].name}`).join(', ') || 'noch leer');
+  if (isStore(b)) t += b.site ? '' : ': teilt sich den Bestand mit allen anderen Lagern (siehe Lageranzeige)';
   else if (T.ore) t += `: ${b.status || 'wartet'}` + (FOODS.some(f => b.input[f]) ? ` · Vorrat: ${FOODS.filter(f => b.input[f]).map(f => GOODS[f].name).join(', ')}` : '');
   else if (RECIPES[b.type]) {
     const inv = Object.keys(RECIPES[b.type].in).map(g => `${b.input[g] || 0} ${GOODS[g].name}`);

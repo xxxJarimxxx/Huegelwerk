@@ -98,6 +98,9 @@ const BUILDING_TYPES = {
 const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4 };   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
 const BUILD_TIME_PER_UNIT = 3;                  // Sekunden Bauzeit je geliefertem Material
 let buildings = [];                         // { id, type, x, y, stock, input, site } – site: Baustelle oder null
+// Ein gemeinsames Warenlager: Alle Lagerhäuser und das Hauptlager teilen sich diesen einen Bestand
+// (b.stock eines Lagers zeigt auf genau dieses Objekt). Abgeholt wird beim nächstgelegenen Lager.
+let storeStock = {};
 let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäudes
 let nextId = 1;
 let tool = null;                            // gewählter Gebäudetyp, 'demolish' oder null

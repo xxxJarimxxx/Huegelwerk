@@ -87,7 +87,7 @@ function placeBuilding(x, y, type) {
   const id = nextId++;
   // Neue Gebäude beginnen als Baustelle: Material wird geliefert, dann baut der Bauarbeiter
   const site = T.cost ? { have: {}, progress: 0, builder: false } : null;
-  const b = { id, type, x, y, stock: {}, input: {}, timer: 0, busy: false, status: '', site };
+  const b = { id, type, x, y, stock: type === 'storehouse' ? storeStock : {}, input: {}, timer: 0, busy: false, status: '', site };
   buildings.push(b);
   for (const [a, c] of [...footprint(x, y, T.size), flagOf(x, y)]) occupied[idx(a, c)] = id;
   flagOwner[idx(...flagOf(x, y))] = id;
@@ -114,7 +114,8 @@ function placeHQ() {
   }
   if (!best) return;
   const id = nextId++;
-  buildings.push({ id, type: 'hq', x: best[0], y: best[1], stock: { ...START_STOCK }, input: {}, timer: 0, busy: false, status: '', site: null });
+  storeStock = { ...START_STOCK };
+  buildings.push({ id, type: 'hq', x: best[0], y: best[1], stock: storeStock, input: {}, timer: 0, busy: false, status: '', site: null });
   for (const [a, c] of [...footprint(best[0], best[1], 2), flagOf(best[0], best[1])]) occupied[idx(a, c)] = id;
   flagOwner[idx(...flagOf(best[0], best[1]))] = id;
   computeSpots();
