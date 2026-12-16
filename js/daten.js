@@ -9,8 +9,11 @@
 //   gebaeude.js          Bauregeln, bauen, abreißen
 //   wege.js              Wegenetz
 //   traeger.js           Wegabschnitte, Träger, Routen
-//   wirtschaft.js        Bäume, Arbeiter, Produktion, Lager
-//   ansicht.js           Meldungen, Kamera, Zeichnen
+//   natur.js             Bäume, Felsen, Wildtiere, Bodenschätze
+//   wirtschaft.js        Waren, Rezepte, Verteilung, Lager, Baustellen, Gebäude
+//   arbeiter.js          Arbeiter mit Werkzeug, Bauarbeiter, Sammler, Bauer, Jäger, Geologe
+//   ansicht.js           Meldungen, Kamera, Hauptzeichnung draw()
+//   objekte-zeichnen.js  Bäume, Felsen, Tiere, Figuren, Gebäude zeichnen
 //   steuerung.js         Maus, Finger, Menü
 //   start.js             Spielschleife und Start
 // =====================================================================

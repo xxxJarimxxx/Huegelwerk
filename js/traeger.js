@@ -1,5 +1,5 @@
 // Hügelwerk – traeger.js
-// Wegabschnitte von Flagge zu Flagge, Träger, Routen und Testwaren.
+// Wegabschnitte von Flagge zu Flagge, Träger und die Wegewahl der Waren (mit Stau-Umwegen).
 
 // ---------- Wegabschnitte und Träger ----------
 // Ein Wegabschnitt reicht von Flagge zu Flagge. Flaggen sind: Gebäude-Eingänge,
@@ -97,16 +97,8 @@ function distTo(dest) {
   distCache.set(dest, dist);
   return dist;
 }
-// Über welchen Nachbarpunkt geht es von 'node' am schnellsten zum Ziel?
-function nextHop(node, dest) {
-  const dist = distTo(dest), d = dist.get(node);
-  if (d === undefined || d === 0) return -1;
-  for (const n of nbIdx(node)) if (hasEdge(node, n) && dist.get(n) === d - 1) return n;
-  return -1;
-}
-// Die beiden Enden eines Abschnitts und der jeweils erste Schritt von dort
+// Die beiden Enden eines Abschnitts
 const endA = c => c.sec.path[0], endB = c => c.sec.path[c.sec.len];
-const firstStep = (c, e) => e === endA(c) ? c.sec.path[1] : c.sec.path[c.sec.len - 1];
 const uOf = (c, e) => e === endA(c) ? 0 : c.sec.len;
 // Welche Abschnitte beginnen an einer Flagge? (neu bestimmt, sobald das Wegenetz neu aufgebaut wurde)
 let secsAt = new Map(), secsFor = null;
