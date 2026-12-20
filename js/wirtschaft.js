@@ -18,6 +18,7 @@ const RECIPES = {
   pigfarm: { in: { grain: 1, water: 1 },  out: 'pig',   time: 10, verb: 'zieht Schweine auf' },
   butcher: { in: { pig: 1 },              out: 'meat',  time: 6, verb: 'schlachtet' },
   brewery: { in: { grain: 1, water: 1 },  out: 'beer',  time: 8, verb: 'braut Bier' },
+  donkeyfarm: { in: { grain: 1, water: 1 }, out: 'donkey', time: 20, verb: 'züchtet Esel' },
   smelter: { in: { ironore: 1, coal: 1 }, out: 'iron',  time: 8, verb: 'schmilzt Eisen' },
   mint:    { in: { gold: 1, coal: 1 },    out: 'coin',  time: 10, verb: 'prägt Münzen' },
   toolsmith:   { in: { iron: 1, coal: 1 }, out: b => pickTool(), time: 10, verb: 'schmiedet' },
@@ -69,7 +70,7 @@ const markRecent = (b, key) => { b.recent = b.recent || {}; b.recent[key] = (b.r
 // Liegen an einer Flagge mehrere Waren, nimmt der Träger die, die in der Liste weiter oben steht.
 // Alle Werkzeuge zählen als eine Gruppe.
 const TRANSPORT_DEFAULT = ['board', 'stone', 'log', 'bread', 'fish', 'meat', 'grain', 'flour', 'water', 'pig',
-  'coal', 'ironore', 'gold', 'iron', 'tools', 'coin', 'weapon', 'beer'];
+  'coal', 'ironore', 'gold', 'iron', 'tools', 'coin', 'weapon', 'beer', 'donkey'];
 let transportOrder = TRANSPORT_DEFAULT.slice();
 const transportKey = type => GOODS[type] && GOODS[type].tool ? 'tools' : type;
 function transportRank(type) { const r = transportOrder.indexOf(transportKey(type)); return r < 0 ? 99 : r; }
@@ -124,6 +125,7 @@ function dispatch() {
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
   }
   hireCarriers();                                                // zuerst die Wege besetzen, sonst kommt nichts an
+  hireDonkeys();                                                 // Hauptstraßen bekommen einen Esel dazu
   const wants = [];
   for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) wants.push(b);
   supplyNeeds(wants);
@@ -254,7 +256,7 @@ function updateEconomy(dt) {
   for (const b of buildings) updateBuilding(b, dt);
   dispatchTimer -= dt;
   if (dispatchTimer <= 0) {
-    dispatchTimer = 1; dispatch(); updateStock();
+    dispatchTimer = 1; updateTraffic(); dispatch(); updateStock();
     for (const b of buildings) if (b.recent) for (const k in b.recent) b.recent[k] *= 0.95;   // „gerade beliefert“ verblasst langsam
   }
 }

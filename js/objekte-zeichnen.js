@@ -172,6 +172,36 @@ function drawCarrier(c, X, Y, shirt) {
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(X - 2.5, Y - 16 - bob, 5, 3.8);
   }
 }
+// Esel (Abend 12): graubraun, lange Ohren, trägt eine Ware als Packen auf dem Rücken
+function drawDonkey(X, Y, dir, good, phase, moving) {
+  const leg = moving ? Math.sin(phase) * 1.4 : 0, bob = moving ? Math.abs(Math.sin(phase)) * 0.6 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y, 5.5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a4038'; ctx.lineWidth = 1.1;                    // Beine
+  ctx.beginPath(); ctx.moveTo(X - 3, Y - 3.5 - bob); ctx.lineTo(X - 3 - leg, Y); ctx.moveTo(X + 3, Y - 3.5 - bob); ctx.lineTo(X + 3 + leg, Y); ctx.stroke();
+  ctx.fillStyle = '#8f8578'; ctx.beginPath(); ctx.ellipse(X, Y - 5 - bob, 4.6, 2.3, 0, 0, Math.PI * 2); ctx.fill();   // Körper
+  ctx.fillStyle = '#d9d2c6'; ctx.beginPath(); ctx.ellipse(X, Y - 3.9 - bob, 3, 0.8, 0, 0, Math.PI * 2); ctx.fill();   // heller Bauch
+  ctx.fillStyle = '#867c70'; ctx.beginPath(); ctx.ellipse(X + dir * 5.2, Y - 7.6 - bob, 2.1, 1.5, dir * 0.5, 0, Math.PI * 2); ctx.fill();   // Kopf
+  ctx.fillStyle = '#3a332e'; ctx.beginPath(); ctx.arc(X + dir * 6.8, Y - 7.1 - bob, 0.7, 0, Math.PI * 2); ctx.fill();   // Maul
+  ctx.strokeStyle = '#6e655b'; ctx.lineWidth = 1.1;                    // lange Ohren
+  ctx.beginPath(); ctx.moveTo(X + dir * 4.6, Y - 8.8 - bob); ctx.lineTo(X + dir * 3.8, Y - 12.5 - bob);
+  ctx.moveTo(X + dir * 5.2, Y - 8.8 - bob); ctx.lineTo(X + dir * 5.6, Y - 12.6 - bob); ctx.stroke();
+  ctx.strokeStyle = '#4a4038'; ctx.lineWidth = 0.8;                    // Schwanz
+  ctx.beginPath(); ctx.moveTo(X - dir * 4.5, Y - 5.5 - bob); ctx.lineTo(X - dir * 6, Y - 3 - bob); ctx.stroke();
+  if (good) {                                                          // Packen auf dem Rücken
+    ctx.fillStyle = good.color; ctx.fillRect(X - 2.8, Y - 10.4 - bob, 5.6, 3.6);
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(X - 2.8, Y - 10.4 - bob, 5.6, 3.6);
+  }
+}
+// Stau-Warnschild: gelbes Dreieck mit Ausrufezeichen, pulsiert leicht
+function drawJamSign(X, Y) {
+  const s = 1 + 0.08 * Math.sin(performance.now() / 200);
+  ctx.save(); ctx.translate(X, Y); ctx.scale(s, s);
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 12); ctx.stroke();   // Pfahl
+  ctx.fillStyle = '#f2c230'; ctx.strokeStyle = '#b8321f'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(7, 4); ctx.lineTo(-7, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2a1a10'; ctx.fillRect(-0.8, -4, 1.6, 4.6); ctx.fillRect(-0.8, 1.6, 1.6, 1.4);
+  ctx.restore();
+}
 // Platzhalter-Gebäude: ein Kasten mit Dach, darunter die Flagge am Eingang
 function drawBuilding(b) {
   const T = BUILDING_TYPES[b.type], sz = T.size;

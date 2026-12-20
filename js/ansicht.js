@@ -111,6 +111,8 @@ function draw() {
   };
   line(roadEdges, 7, 'rgba(70,45,20,0.75)');
   line(roadEdges, 4.5, '#d8b77a');
+  const mains = mainRoadEdges();                                   // Hauptstraßen: breiter, gepflastert
+  if (mains.length) { line(mains, 9, 'rgba(60,50,40,0.85)'); line(mains, 6, '#b9b2a4'); line(mains, 1.2, 'rgba(255,255,255,0.35)'); }
   if (roadTarget) line(roadTarget, 5, '#e0281c');
   // Flaggen auf Wegen (Kreuzungen, Wegenden, selbst gesetzte) sind gelb; Gebäude-Eingänge zeichnet das Gebäude
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -185,6 +187,11 @@ function draw() {
         scene.push({ y: Math.max(Y, A.Y) + 1, draw: () => drawArrow(X, Y - 8, A.X, A.Y - 5, f) });
       }
     }
+    if (wk.donkey) {                                                 // Esel auf dem Weg zur Hauptstraße oder heim
+      const dir = (px(bx, by) - px(ax, ay)) * (wk.backwards ? -1 : 1) >= 0 ? 1 : -1;
+      scene.push({ y: Y + 0.5, draw: () => drawDonkey(X, Y, dir, null, wk.phase, true) });
+      continue;
+    }
     scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
   }
   for (const a of animals) {                                         // Wildtiere
@@ -193,13 +200,27 @@ function draw() {
     const { X, Y, dir } = animalXY(a);
     scene.push({ y: Y, draw: () => drawAnimal(a, X, Y, dir) });
   }
-  for (const c of carriers.values()) {
-    if (c.vacant) continue;                                          // hier ist noch kein Träger
-    const p = c.sec.path, k = Math.min(Math.floor(c.u), c.sec.len - 1), f = c.u - k;
+  const onSec = (c, u) => {                                          // Bildschirmpunkt auf einem Abschnitt (oder null)
+    const p = c.sec.path, k = Math.min(Math.floor(u), c.sec.len - 1), f = u - k;
     const [ax, ay] = P(p[k]), [bx, by] = P(p[k + 1]);
-    if ((ax < x0 - 1 || ax > x1 + 1 || ay < y0 - 1 || ay > y1 + 1) && (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1)) continue;
-    const X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
-    scene.push({ y: Y, draw: () => drawCarrier(c, X, Y) });
+    if ((ax < x0 - 1 || ax > x1 + 1 || ay < y0 - 1 || ay > y1 + 1) && (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1)) return null;
+    return { X: px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y: py(ax, ay) + (py(bx, by) - py(ax, ay)) * f, dx: px(bx, by) - px(ax, ay) };
+  };
+  for (const c of carriers.values()) {
+    if (c.donkey) {                                                  // der Esel der Hauptstraße
+      const d = c.donkey, s = onSec(c, d.u);
+      if (s) {
+        const dir = (d.target >= d.u ? 1 : -1) * (s.dx >= 0 ? 1 : -1);
+        scene.push({ y: s.Y + 0.2, draw: () => drawDonkey(s.X + 3, s.Y + 1, dir, d.good, d.phase, d.u !== d.target) });
+      }
+    }
+    if ((c.jam || 0) >= JAM_WARN) {                                  // Stau: Warnschild in der Wegmitte
+      const s = onSec(c, c.sec.len / 2);
+      if (s) scene.push({ y: s.Y + 30, draw: () => drawJamSign(s.X, s.Y - 14) });
+    }
+    if (c.vacant) continue;                                          // hier ist noch kein Träger
+    const s = onSec(c, c.u);
+    if (s) scene.push({ y: s.Y, draw: () => drawCarrier(c, s.X, s.Y) });
   }
   scene.sort((a, b) => a.y - b.y);
   for (const o of scene) o.draw();

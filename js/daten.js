@@ -97,10 +97,11 @@ const BUILDING_TYPES = {
   mint:        { name: 'Münzprägerei',   size: 2, wall: '#cfc29a', roof: '#8a6a1a', smoke: true, cost: { board: 3, stone: 3 } },
   toolsmith:   { name: 'Schmiede',       size: 2, wall: '#a58a6a', roof: '#3d3d46', smoke: true, cost: { board: 3, stone: 2 } },
   weaponsmith: { name: 'Schlosserei',    size: 2, wall: '#9a8f8f', roof: '#5a2222', smoke: true, cost: { board: 3, stone: 3 } },
+  donkeyfarm: { name: 'Eselzucht',     size: 2, wall: '#cbbd9e', roof: '#5e5446', cost: { board: 3, stone: 2 } },   // Abend 12
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
 };
-const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4,
+const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4, donkey: 2,
   axe: 3, saw: 2, shovel: 2, pick: 4, hammer: 2, scythe: 2, rod: 2, bow: 1, cleaver: 1, rollpin: 1, tongs: 2 };   // + Startwerkzeug   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
 const BUILD_TIME_PER_UNIT = 3;                  // Sekunden Bauzeit je geliefertem Material
 let buildings = [];                         // { id, type, x, y, stock, input, site } – site: Baustelle oder null
@@ -188,6 +189,7 @@ const GOODS = {
   iron:    { name: 'Eisen',      color: '#6f7d8c' },
   coin:    { name: 'Münzen',     color: '#f0d050' },
   weapon:  { name: 'Waffen',     color: '#c0c8d0' },
+  donkey:  { name: 'Esel',       color: '#8f8578' },   // Abend 12: hilft auf Hauptstraßen beim Tragen
   // Werkzeuge (tool: true) – jede Berufsgruppe braucht ihr eigenes (ab Abend 9, Teil 2)
   axe:     { name: 'Axt',        color: '#b07040', tool: true },
   saw:     { name: 'Säge',       color: '#d0d4d8', tool: true },
@@ -208,7 +210,7 @@ const WORKER_TOOL = {
   woodcutter: 'axe', forester: 'shovel', sawmill: 'saw', quarry: 'pick',
   mineCoal: 'pick', mineIron: 'pick', mineGold: 'pick', mineGranite: 'pick',
   farm: 'scythe', well: null, mill: null, bakery: 'rollpin',
-  fisher: 'rod', hunter: 'bow', pigfarm: null, butcher: 'cleaver', brewery: null,
+  fisher: 'rod', hunter: 'bow', pigfarm: null, butcher: 'cleaver', brewery: null, donkeyfarm: null,
   smelter: 'tongs', mint: 'tongs', toolsmith: 'hammer', weaponsmith: 'hammer'
 };
 // ---------- Bevölkerung (Abend 10) ----------
@@ -225,7 +227,7 @@ const JOB_NAMES = {
   woodcutter: 'Holzfäller', forester: 'Förster', sawmill: 'Säger', quarry: 'Steinmetze',
   mineCoal: 'Bergleute', mineIron: 'Bergleute', mineGold: 'Bergleute', mineGranite: 'Bergleute',
   farm: 'Bauern', well: 'Brunnenwärter', mill: 'Müller', bakery: 'Bäcker', fisher: 'Fischer', hunter: 'Jäger',
-  pigfarm: 'Schweinezüchter', butcher: 'Schlachter', brewery: 'Brauer',
+  pigfarm: 'Schweinezüchter', butcher: 'Schlachter', brewery: 'Brauer', donkeyfarm: 'Eselzüchter',
   smelter: 'Schmelzer', mint: 'Münzpräger', toolsmith: 'Schmiede', weaponsmith: 'Schlosser'
 };
 const idx = (x, y) => y * MAP_W + x;

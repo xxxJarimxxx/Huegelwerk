@@ -12,7 +12,9 @@ function storeDoorPath(s, to) {                                   // vom Lagerha
 function updateWalker(wk, dt) {
   if (!walk(wk, dt, !!wk.backwards)) return;
   if (wk.job === 'home') {                                       // zurück im Lager
-    wk.gone = true; citizens++;
+    wk.gone = true;
+    if (wk.donkey) { storeStock.donkey = (storeStock.donkey || 0) + 1; return; }   // ein Esel kommt zurück in den Stall
+    citizens++;
     if (wk.tool) storeStock[wk.tool] = (storeStock[wk.tool] || 0) + 1;
     return;
   }
@@ -21,6 +23,11 @@ function updateWalker(wk, dt) {
     if (c && c.vacant && c.walker === wk.id) {
       c.vacant = false; c.walker = 0; c.u = c.target = uOf(c, wk.end); c.state = 'idle';
       wk.gone = true; return;
+    }
+  } else if (wk.job === 'donkey') {                              // Esel am Weg angekommen: hilft dem Träger
+    const c = carriers.get(wk.key);
+    if (c && !c.vacant && c.main && !c.donkey && c.donkeyWalker === wk.id) {
+      c.donkey = newDonkey(c, uOf(c, wk.end)); c.donkeyWalker = 0; wk.gone = true; return;
     }
   } else if (wk.job === 'worker') {                              // am Haus angekommen: fängt an zu arbeiten
     const b = buildings.find(o => o.id === wk.bld);
@@ -69,7 +76,7 @@ function hireCarriers() {
 function population() {
   let n = citizens;
   for (const c of carriers.values()) if (!c.vacant) n++;
-  for (const wk of workers) if (['walker', 'builder', 'geologist'].includes(wk.kind)) n++;   // unterwegs
+  for (const wk of workers) if (['walker', 'builder', 'geologist'].includes(wk.kind) && !wk.donkey) n++;   // unterwegs (Esel zählen nicht)
   for (const b of buildings) if (b.staffed && b.type in WORKER_TOOL) n++;                  // arbeitet im Haus
   return n;
 }
@@ -87,7 +94,7 @@ function peopleHTML() {
   const pop = population(), lim = popLimit();
   const carrierCount = [...carriers.values()].filter(c => !c.vacant).length;
   const vacant = [...carriers.values()].filter(c => c.vacant).length;
-  const walkers = workers.filter(wk => wk.kind === 'walker');
+  const walkers = workers.filter(wk => wk.kind === 'walker' && !wk.donkey);
   const jobs = {};
   for (const b of buildings) if (b.staffed && JOB_NAMES[b.type]) jobs[JOB_NAMES[b.type]] = (jobs[JOB_NAMES[b.type]] || 0) + 1;
   const builders = workers.filter(wk => wk.kind === 'builder').length, geos = workers.filter(wk => wk.kind === 'geologist').length;
@@ -100,7 +107,7 @@ function peopleHTML() {
     `<p class="stock-note">${pop >= lim ? 'Kein Platz mehr – ein Lagerhaus bietet Platz für 25 weitere' : `Nächster Neuzugang in ${next} s`}</p>` +
     `<h3>Berufe</h3>` + line('Träger', carrierCount) +
     `<div class="tools">${Object.keys(jobs).sort().map(k => line(k, jobs[k])).join('')}</div>` +
-    (walkers.length ? line('unterwegs', walkers.length) : '') +
+    (walkers.length ? line('unterwegs', walkers.length) : '') + trafficHTML() +
     (vacant || waiting ? `<p class="stock-note warn">${[vacant ? `${vacant} Weg${vacant === 1 ? '' : 'e'} ohne Träger` : '',
       waiting ? `${waiting} Haus${waiting === 1 ? '' : 'häuser'} ohne Arbeiter` : ''].filter(Boolean).join(' · ')}</p>` : '');
 }

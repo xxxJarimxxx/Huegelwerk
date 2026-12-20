@@ -30,7 +30,8 @@ function saveGame() {
     buildings: buildings.map(b => ({ ...b, stock: isStoreType(b.type) ? null : b.stock })),
     storeStock, citizens, citizenTimer, nextId, nextGoodId, nextWalkerId, nextAnimalId,
     goods: goods.map(g => ({ ...g, seen: g.seen ? [...g.seen] : undefined })),
-    carriers: [...carriers.values()].map(c => ({ ...c, sec: undefined, good: c.good ? c.good.id : null })),
+    carriers: [...carriers.values()].map(c => ({ ...c, sec: undefined, good: c.good ? c.good.id : null,
+      donkey: c.donkey ? { ...c.donkey, sec: undefined, good: c.donkey.good ? c.donkey.good.id : null } : null })),
     workers, animals, animalRespawn,
     cam: { x: cam.x, y: cam.y, zoom: cam.zoom }
   };
@@ -58,7 +59,8 @@ function loadGame() {
     const byId = new Map(goods.map(g => [g.id, g]));
     for (const c of data.carriers) {
       const sec = sections.get(c.key);
-      if (sec) carriers.set(c.key, { ...c, sec, good: c.good !== null ? byId.get(c.good) || null : null });
+      if (sec) carriers.set(c.key, { ...c, sec, good: c.good !== null ? byId.get(c.good) || null : null,
+        donkey: c.donkey ? { ...c.donkey, sec, good: c.donkey.good !== null ? byId.get(c.donkey.good) || null : null } : null });
     }
     for (const [key, sec] of sections) if (!carriers.has(key))  // zur Sicherheit: fehlende Abschnitte ohne Träger
       carriers.set(key, { key, sec, u: sec.len / 2, target: sec.len / 2, state: 'idle', good: null, phase: 0, vacant: true, walker: 0 });

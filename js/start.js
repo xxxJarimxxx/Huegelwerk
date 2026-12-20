@@ -6,7 +6,7 @@ let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
-  for (const c of carriers.values()) updateCarrier(c, dt);
+  for (const c of carriers.values()) { updateCarrier(c, dt); if (c.donkey) updateCarrier(c.donkey, dt); }
   updateEconomy(dt);
   autoSave(dt);
   draw();

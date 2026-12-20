@@ -36,12 +36,12 @@ function rebuildNetwork() {
   carriers = new Map();
   for (const [key, sec] of sections) {
     const c = old.get(key);
-    if (c) { c.sec = sec; carriers.set(key, c); old.delete(key); }
+    if (c) { c.sec = sec; if (c.donkey) c.donkey.sec = sec; carriers.set(key, c); old.delete(key); }
     // neuer Abschnitt: noch ohne Träger (vacant) – ein Bürger kommt aus dem Lager
     else carriers.set(key, { key, sec, u: sec.len / 2, target: sec.len / 2, state: 'idle', good: null, phase: Math.random() * 6, vacant: true, walker: 0 });
   }
   // Träger, deren Abschnitt verschwunden ist: getragene Ware zur nächsten Flagge legen
-  for (const c of old.values()) {
+  for (const c of [...old.values()].flatMap(o => o.donkey ? [o, o.donkey] : [o])) {   // Träger und Esel
     if (!c.good) continue;
     const g = c.good, p = c.sec.path, at = Math.round(c.u);
     let spot = -1;
@@ -65,11 +65,12 @@ function rebuildNetwork() {
     if (found >= 0) g.node = found; else lost.push(g);
   }
   if (lost.length) dropGoods(lost);
-  for (const c of carriers.values()) if (!c.good && c.state !== 'idle') c.state = 'idle';
+  for (const c of carriers.values()) for (const a of c.donkey ? [c, c.donkey] : [c]) if (!a.good && a.state !== 'idle') a.state = 'idle';
   netVersion++;
   // Träger, deren Abschnitt verschwunden ist: Liegt ihr Platz auf einem neuen Abschnitt ohne Träger
   // (z. B. weil eine Flagge den Weg geteilt hat), arbeiten sie dort weiter. Sonst gehen sie heim.
   for (const c of old.values()) {
+    if (c.donkey) sendDonkeyHome(c.sec.path[Math.round(c.donkey.u)]);   // Weg weg: der Esel geht zurück in den Stall
     if (c.vacant) continue;
     const pt = c.sec.path[Math.round(c.u)];
     const nc = [...carriers.values()].find(n => n.vacant && !n.walker && n.sec.path.includes(pt));
@@ -87,7 +88,8 @@ function placeFlag(i) {
   toast('Flagge gesetzt – der Weg ist jetzt geteilt und hat einen Träger mehr', true);
 }
 function dropGoods(list) {
-  for (const g of list) for (const c of carriers.values()) if (c.good === g) { c.good = null; c.state = 'idle'; c.target = c.sec.len / 2; }
+  for (const g of list) for (const c of carriers.values()) for (const a of c.donkey ? [c, c.donkey] : [c])
+    if (a.good === g) { a.good = null; a.state = 'idle'; a.target = a.sec.len / 2; }
   goods = goods.filter(g => !list.includes(g));
   toast(`${list.length} Ware${list.length === 1 ? '' : 'n'} verloren (Weg oder Ziel fehlt)`, false);
 }
@@ -150,7 +152,9 @@ function chooseVia(e, g) {
       for (const c of sectionsAt(u)) {
         const v = endA(c) === u ? endB(c) : endA(c);
         if (v === u || done.has(v) || (avoid && seen.has(v))) continue;
-        const q = (queue.get(c.key + '|' + u) || 0) + (u === e && c.good ? 1 : 0);
+        // mit Esel tragen zwei: die Wartezeit halbiert sich
+        const busy = u === e && c.good && (!c.donkey || c.donkey.good) ? 1 : 0;
+        const q = ((queue.get(c.key + '|' + u) || 0) + busy) / (c.donkey ? 2 : 1);
         const nd = du + secTime(c) * (1 + 2 * q) + (c.vacant ? 30 : 0);   // ohne Träger: erst warten
         if (nd < (dist.has(v) ? dist.get(v) : Infinity)) { dist.set(v, nd); first.set(v, u === e ? c.key : first.get(u)); }
       }
