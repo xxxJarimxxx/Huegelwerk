@@ -26,3 +26,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Abend 9, Teil 2: Arbeiter erscheinen nur mit passendem Werkzeug aus dem Lager (Startwerkzeug im Hauptlager); Sprechblase über Gebäuden ohne Arbeiter; Schmiede macht zuerst gesuchtes Werkzeug; beim Abriss kommt das Werkzeug zurück
 - Aufgeräumt nach Abend 9: wirtschaft.js aufgeteilt in natur.js, wirtschaft.js und arbeiter.js; Zeichenfunktionen der Dinge auf der Karte in objekte-zeichnen.js; ungenutzte Hilfsfunktionen entfernt (Spiel unverändert)
 - Lageranzeige einklappbar (Tipp auf „Lager“); auf dem Handy startet sie zugeklappt und zeigt dann nur Bretter, Steine und Nahrung
+- Fischer stehen direkt an der Wasserkante und angeln mit Schnur und Schwimmer ins Wasser; Wild lebt überwiegend im Wald (rund 90 %), 90 statt 60 Tiere

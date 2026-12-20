@@ -63,9 +63,19 @@ function rocksNearHQ(seed) {
 // ---------- Wildtiere ----------
 const animalGround = i => heights[i] > WATER_LEVEL && walkable(i) && !occupied[i] && !trisAround(...P(i)).some(t => t === MOUNTAIN || t === SNOW);
 let nextAnimalId = 1;
+// Wie waldig ist es hier? Zahl der Bäume (auch Setzlinge) im Umkreis von 2 Schritten (0 bis 19)
+function forestAt(i) {
+  const near = new Set([i, ...nbIdx(i)]);
+  for (const n of [...near]) for (const m of nbIdx(n)) near.add(m);
+  let c = 0;
+  for (const n of near) if (tree[n] > 0) c++;
+  return c;
+}
+// Wild lebt überwiegend im Wald und am Waldrand: Plätze ohne Wald werden nur selten genommen
+const ANIMAL_FOREST = 4;                                         // ab so vielen Bäumen in der Nähe gilt ein Platz als Wald
 // near: Punkt, in dessen Umgebung (bis 10 Schritte) das Tier auftauchen soll – sonst irgendwo
 function spawnAnimal(rnd, near) {
-  for (let tries = 0; tries < 200; tries++) {
+  for (let tries = 0; tries < 400; tries++) {
     let i = Math.floor(rnd() * N);
     if (near !== undefined) {
       const [nx, ny] = P(near), x = nx + Math.floor(rnd() * 21) - 10, y = ny + Math.floor(rnd() * 21) - 10;
@@ -73,6 +83,7 @@ function spawnAnimal(rnd, near) {
       i = idx(x, y);
     }
     if (!animalGround(i) || buildings.some(b => Math.abs(b.x - i % MAP_W) + Math.abs(b.y - Math.floor(i / MAP_W)) < 4)) continue;
+    if (forestAt(i) < ANIMAL_FOREST && rnd() > 0.1) continue;     // ohne Wald nur in einem von zehn Fällen
     animals.push({ id: nextAnimalId++, i, from: i, t: 1, timer: 1 + rnd() * 4, hunted: false, phase: 0 });
     return;
   }
@@ -83,7 +94,8 @@ function placeAnimals(seed) {
   const rnd = () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296;
   for (let k = 0; k < ANIMAL_COUNT; k++) spawnAnimal(rnd);
 }
-// Tiere ziehen langsam umher: alle paar Sekunden ein Schritt zu einem Nachbarpunkt
+// Tiere ziehen langsam umher: alle paar Sekunden ein Schritt zu einem Nachbarpunkt –
+// bevorzugt dorthin, wo mehr Bäume stehen, so bleiben sie im Wald oder kehren dorthin zurück
 function updateAnimals(dt) {
   for (const a of animals) {
     if (a.t < 1) { a.t = Math.min(1, a.t + dt / 1.2); a.phase += dt * 9; continue; }
@@ -92,7 +104,11 @@ function updateAnimals(dt) {
     if (a.timer > 0) continue;
     a.timer = 2 + Math.random() * 5;
     const opts = nbIdx(a.i).filter(n => animalGround(n) && !roadDeg[n] && Math.abs(heights[n] - heights[a.i]) <= 2);
-    if (opts.length) { a.from = a.i; a.i = opts[Math.floor(Math.random() * opts.length)]; a.t = 0; }
+    if (!opts.length) continue;
+    const w = opts.map(n => 0.3 + forestAt(n) ** 1.5);
+    let r = Math.random() * w.reduce((s, v) => s + v, 0), k = 0;
+    while (r > w[k] && k < opts.length - 1) r -= w[k++];
+    a.from = a.i; a.i = opts[k]; a.t = 0;
   }
   for (let k = animalRespawn.length - 1; k >= 0; k--) {          // erlegte Tiere: nach einer Minute wandert ein neues aus der Umgebung zu
     const r = animalRespawn[k];

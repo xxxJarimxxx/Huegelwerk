@@ -181,7 +181,11 @@ function draw() {
     const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
     const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
     let X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
-    if (wk.state === 'work') X -= 6;                                  // steht neben dem Baum
+    let water = null;
+    if (wk.state === 'work' && wk.kind === 'fisher' && (water = waterSide(wk.goal))) {   // Fischer: vor bis an die Wasserkante
+      X += water.dx * 0.42; Y += water.dy * 0.42;
+      wk.waterDir = water;
+    } else if (wk.state === 'work') X -= 6;                           // steht neben dem Baum
     if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
     scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
   }

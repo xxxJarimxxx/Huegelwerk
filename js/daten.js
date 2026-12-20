@@ -166,7 +166,7 @@ const CROP_GROW_TIME = 45;   // Sekunden, bis ein Feld reif ist
 // Wildtiere für den Jäger: { i: Punkt, from: vorheriger Punkt, t: 0..1 Laufanteil, timer, hunted }
 let animals = [];
 let animalRespawn = [];      // erlegte Tiere: { t: Sekunden bis Nachschub, near: wo es erlegt wurde }
-const ANIMAL_COUNT = 60;
+const ANIMAL_COUNT = 90;
 // Warenarten
 const GOODS = {
   log:   { name: 'Baumstämme', color: '#8b5a2b' },

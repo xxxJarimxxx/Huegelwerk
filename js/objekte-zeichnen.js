@@ -105,7 +105,16 @@ function drawWorker(wk, X, Y) {
     ctx.beginPath(); ctx.moveTo(X + 2, Y - 7); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.fillStyle = '#555'; ctx.fillRect(hx - 1.2, hy - 1.2, 2.4, 2.4);
   }
-  if (wk.state === 'work') {
+  if (wk.state === 'work' && wk.kind === 'fisher' && wk.waterDir) {   // Angel zum Wasser hin, Schnur mit Schwimmer
+    const s = wk.waterDir.dx < 0 ? -1 : 1, bob = Math.sin(wk.phase * 0.5) * 0.8;
+    const tx = X + s * 11, ty = Y - 13;                                // Spitze der Angel
+    ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(X + s * 2, Y - 7); ctx.lineTo(tx, ty); ctx.stroke();
+    const fx = tx + s * 4, fy = Y + 3 + bob;                           // Schwimmer im Wasser
+    ctx.strokeStyle = 'rgba(240,240,240,0.8)'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.fillStyle = '#d33'; ctx.beginPath(); ctx.arc(fx, fy, 1.4, 0, Math.PI * 2); ctx.fill();
+  } else if (wk.state === 'work') {
     const a = Math.sin(wk.phase) * 0.9;
     ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(X + 2, Y - 7); ctx.lineTo(X + 2 + Math.cos(a - 0.6) * 6, Y - 7 + Math.sin(a - 0.6) * 6); ctx.stroke();

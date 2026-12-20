@@ -81,7 +81,17 @@ function walk(wk, dt, backwards) {
   return wk.u === end;
 }
 // Ufer: begehbarer Punkt direkt neben Wasser
-const isShore = i => heights[i] > WATER_LEVEL && walkable(i) && !occupied[i] && nbIdx(i).some(n => heights[n] <= WATER_LEVEL);
+// Ufer: ein Landpunkt, an dem direkt sichtbares Wasser beginnt (ein angrenzendes Dreieck ist Wasser)
+const isShore = i => heights[i] > WATER_LEVEL && walkable(i) && !occupied[i] && trisAround(...P(i)).includes(WATER) && nbIdx(i).some(n => heights[n] <= WATER_LEVEL);
+// Wohin am Ufer steht der Fischer? Mitte der Wasserpunkte daneben (für das Zeichnen)
+function waterSide(i) {
+  const w = nbIdx(i).filter(n => heights[n] <= WATER_LEVEL);
+  if (!w.length) return null;
+  const [x, y] = P(i);
+  let X = 0, Y = 0;
+  for (const n of w) { const [a, b] = P(n); X += px(a, b); Y += py(a, b); }
+  return { dx: X / w.length - px(x, y), dy: Y / w.length - py(x, y) };
+}
 // Sammler: gehen zu einer Fundstelle, arbeiten dort und bringen eine Ware nach Hause
 const GATHER = {
   woodcutter: { good: 'log', time: 4, find: i => tree[i] >= 1, take: i => { tree[i] = 0; computeSpots(); },
