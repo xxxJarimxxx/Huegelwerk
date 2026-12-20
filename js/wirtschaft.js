@@ -219,14 +219,31 @@ function updateEconomy(dt) {
 }
 // Lageranzeige oben rechts: Summe aller Lagerhäuser
 const stockEl = document.getElementById('stock');
+// Die Lageranzeige lässt sich einklappen (Tipp auf die Überschrift). Auf dem Handy startet sie
+// zugeklappt; zugeklappt zeigt sie nur Bretter, Steine und Nahrung in einer Zeile.
+let stockOpen = null;                                            // null = beim ersten Zeichnen nach Bildschirmgröße wählen
+stockEl.addEventListener('click', e => {
+  if (!e.target.closest('.stock-toggle')) return;
+  stockOpen = !stockOpen; updateStock();
+});
 function updateStock() {
+  if (stockOpen === null) stockOpen = !smallScreen();
   const houses = buildings.filter(isStore).length;
   const total = houses ? storeStock : {};
-  stockEl.innerHTML = `<h2>Lager${houses ? '' : ' (kein Lagerhaus)'}</h2>` +
+  const food = FOODS.reduce((a, f) => a + (total[f] || 0), 0);
+  const head = `<button type="button" class="stock-toggle" aria-expanded="${stockOpen}" aria-controls="stock">` +
+    `<span>Lager${houses ? '' : ' (kein Lagerhaus)'}</span><b aria-hidden="true">▼</b></button>`;
+  stockEl.classList.toggle('closed', !stockOpen);
+  if (!stockOpen) {
+    stockEl.innerHTML = head + `<p class="stock-sum">${row2('board')} · ${row2('stone')} · <span>Nahrung ${food}</span></p>`;
+    return;
+  }
+  stockEl.innerHTML = head +
     Object.keys(GOODS).filter(k => !GOODS[k].tool && (['log', 'board', 'stone'].includes(k) || total[k])).map(row).join('') +
-    `<div class="food"><span>Nahrung gesamt</span><b>${FOODS.reduce((a, f) => a + (total[f] || 0), 0)}</b></div>` +
+    `<div class="food"><span>Nahrung gesamt</span><b>${food}</b></div>` +
     (TOOLS.some(t => total[t]) ? `<h3>Werkzeuge</h3><div class="tools">${TOOLS.filter(t => total[t]).map(row).join('')}</div>` : '');
   function row(k) { return `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`; }
+  function row2(k) { return `<span>${GOODS[k].name} ${total[k] || 0}</span>`; }
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)
 function buildingInfo(b) {

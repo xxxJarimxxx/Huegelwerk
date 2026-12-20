@@ -25,3 +25,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Nachtrag: ein gemeinsamer Warenbestand für alle Lager (abgeholt wird beim nächsten Lager); Waren planen an jeder Flagge die ganze Strecke und weichen Stau über längere Wege aus; Gebäude stoppen nur noch wegen eigener liegengebliebener Waren
 - Abend 9, Teil 2: Arbeiter erscheinen nur mit passendem Werkzeug aus dem Lager (Startwerkzeug im Hauptlager); Sprechblase über Gebäuden ohne Arbeiter; Schmiede macht zuerst gesuchtes Werkzeug; beim Abriss kommt das Werkzeug zurück
 - Aufgeräumt nach Abend 9: wirtschaft.js aufgeteilt in natur.js, wirtschaft.js und arbeiter.js; Zeichenfunktionen der Dinge auf der Karte in objekte-zeichnen.js; ungenutzte Hilfsfunktionen entfernt (Spiel unverändert)
+- Lageranzeige einklappbar (Tipp auf „Lager“); auf dem Handy startet sie zugeklappt und zeigt dann nur Bretter, Steine und Nahrung

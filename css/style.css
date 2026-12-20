@@ -28,7 +28,13 @@ button:focus-visible{outline:3px solid #fff}
   max-height:calc(100vh - 190px);overflow-y:auto}
 .stock{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(var(--bar-h,64px) + 10px);background:linear-gradient(var(--wood2),var(--wood));padding:8px 12px;
   border-radius:10px;box-shadow:0 2px 10px #0006;font-size:15px;min-width:150px}
-.stock h2{margin:0 0 4px;font-size:15px;font-weight:800}
+.stock .stock-toggle{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:32px;margin:-4px 0 4px;padding:0;
+  background:none;box-shadow:none;color:var(--ink);font-size:15px;font-weight:800;text-align:left;cursor:pointer}
+.stock .stock-toggle b{transition:transform .15s;font-size:12px}
+.stock.closed .stock-toggle{margin-bottom:0}
+.stock.closed .stock-toggle b{transform:rotate(180deg)}
+.stock .stock-sum{margin:0;font-size:13px;white-space:nowrap}
+.stock.closed{min-width:0}
 .stock div{display:flex;justify-content:space-between;gap:14px}
 .stock b{font-variant-numeric:tabular-nums}
 .stock .food{border-top:1px solid #fff4;margin-top:4px;padding-top:4px;font-weight:800}
@@ -59,7 +65,7 @@ button:focus-visible{outline:3px solid #fff}
   .menu i{width:12px;height:12px}
   .menu .cost{font-size:11px;gap:6px}
 }
-@media (prefers-reduced-motion:reduce){.menu-toggle b{transition:none}}
+@media (prefers-reduced-motion:reduce){.menu-toggle b,.stock .stock-toggle b{transition:none}}
 .menu button{text-align:left;display:flex;align-items:center;gap:8px;background:#f3e6c8;box-shadow:0 2px 0 #8a7650;font-size:15px}
 .menu button small{font-weight:500;opacity:.75}
 .menu button[aria-pressed=true]{background:var(--accent);outline:3px solid #fff}
