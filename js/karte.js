@@ -67,8 +67,10 @@ function field(fn) {
   }
   return out.map(v => (v - lo) / (hi - lo));   // auf 0…1 strecken
 }
-function generateMap() {
-  const seed = Math.floor(Math.random() * 1e9);
+// seedIn: Startzahl der Karte (gleiche Zahl = gleiche Landschaft). Ohne Angabe: eine neue zufällige.
+function generateMap(seedIn) {
+  const seed = seedIn !== undefined ? seedIn : Math.floor(Math.random() * 1e9);
+  mapSeed = seed;
   const n1 = makeNoise(seed, 5), n2 = makeNoise(seed + 7, 11), n3 = makeNoise(seed + 13, 23);
   const m1 = makeNoise(seed + 21, 4), m2 = makeNoise(seed + 27, 13);
   const r1 = makeNoise(seed + 33, 7), r2 = makeNoise(seed + 41, 19);

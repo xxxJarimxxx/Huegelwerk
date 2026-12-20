@@ -8,13 +8,18 @@ function loop(now) {
   lastTime = now;
   for (const c of carriers.values()) updateCarrier(c, dt);
   updateEconomy(dt);
+  autoSave(dt);
   draw();
   requestAnimationFrame(loop);
 }
 
-// ---------- Start ----------
-generateMap();
-centerCamera();
+// ---------- Start: gespeichertes Spiel fortsetzen, sonst eine neue Karte ----------
+const resumed = loadGame();
+if (!resumed) { generateMap(); centerCamera(); }
 resize();
 updateStock();
+if (resumed) toast('Willkommen zurück – dein Spiel geht weiter', true);
 requestAnimationFrame(loop);
+// Als App offline spielbar machen (nur auf der echten Webseite, nicht als Datei oder eingebettet)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window.self)
+  navigator.serviceWorker.register('sw.js').catch(() => {});

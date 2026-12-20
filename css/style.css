@@ -1,3 +1,6 @@
+/* Schrift „Alegreya Sans“ (SIL Open Font License) liegt im Projekt, damit das Spiel ohne Internet läuft */
+@font-face{font-family:"Alegreya Sans";font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/alegreya-sans-500.woff2) format("woff2")}
+@font-face{font-family:"Alegreya Sans";font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/alegreya-sans-800.woff2) format("woff2")}
 /* VOICE: warm, verspielt, wie ein Brettspiel auf dem Küchentisch
    IDEA: eine handgemalte Landkarte in einem Holzrahmen
    PICTURE: die Spielkarte selbst, bildschirmfüllend

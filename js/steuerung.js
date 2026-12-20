@@ -208,6 +208,7 @@ document.getElementById('newMapYes').addEventListener('click', () => {
   if (Date.now() - newMapOpened < 500) return;
   newMapDlg.close();
   generateMap(); hover = null; centerCamera(); updateStock(); draw();
+  saveGame();                                           // der alte Spielstand wird ersetzt
   toast('Neue Karte – viel Spaß!', true);
 });
 window.addEventListener('resize', resize);

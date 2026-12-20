@@ -16,6 +16,7 @@
 //   ansicht.js           Meldungen, Kamera, Hauptzeichnung draw()
 //   objekte-zeichnen.js  Bäume, Felsen, Tiere, Figuren, Gebäude zeichnen
 //   steuerung.js         Maus, Finger, Menü
+//   speichern.js         Spielstand automatisch speichern und laden
 //   start.js             Spielschleife und Start
 // =====================================================================
 // Die Karte besteht aus PUNKTEN (MAP_W × MAP_H). Jede zweite Reihe ist um
@@ -61,6 +62,7 @@ const info = document.getElementById('info');
 let heights = [];   // Höhe je Punkt (0–9)
 let tris = new Uint8Array(MAP_W * MAP_H * 2);  // Geländeart je Dreieck (255 = kein Dreieck)
 let map = [];       // häufigste Geländeart rund um einen Punkt (zur Anzeige)
+let mapSeed = 0;   // Startzahl der Karte – daraus entsteht die Landschaft (wird beim Speichern gemerkt)
 
 // ---------- Gebäude ----------
 // Ein Gebäude steht auf einem Punkt. Unten rechts davor liegt sein Eingang
