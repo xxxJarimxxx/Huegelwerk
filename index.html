@@ -28,6 +28,13 @@
   <div class="menu-tools" id="menuTools" role="toolbar" aria-label="Baumenü"></div>
 </div>
 <div class="msg" id="msg" role="status"></div>
+<dialog class="dlg" id="newMapDlg" aria-labelledby="newMapQ">
+  <p id="newMapQ"><b>Wirklich eine neue Karte beginnen?</b><br>Dein jetziges Spiel geht dabei verloren.</p>
+  <div class="dlg-btns">
+    <button type="button" id="newMapNo" autofocus>Nein, weiterspielen</button>
+    <button type="button" id="newMapYes" class="danger">Ja, neue Karte</button>
+  </div>
+</dialog>
 <div class="stock" id="stock" aria-live="polite"></div>
 
 <script src="js/daten.js"></script>

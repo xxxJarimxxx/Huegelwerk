@@ -95,3 +95,12 @@ button:focus-visible{outline:3px solid #fff}
    obere Leiste aus dem Bild), ist das Seiten-Zoomen überall abgeschaltet. Die Karte zoomt weiter selbst. */
 html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .menu-tools{touch-action:pan-y}                  /* das Baumenü darf weiter rollen */
+/* Sicherheitsfrage vor „Neue Karte“ */
+.dlg{border:0;border-radius:12px;padding:16px 18px;max-width:min(92vw,360px);background:linear-gradient(var(--wood2),var(--wood));color:var(--ink);
+  box-shadow:0 6px 30px #000a}
+.dlg::backdrop{background:#0008}
+.dlg p{margin:0 0 14px;font-size:17px;line-height:1.35}
+.dlg-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.dlg-btns button{min-height:44px;padding:8px 14px}
+.dlg-btns .danger{background:#b8321f;color:#fff}
+@media (max-width:600px){.msg{font-size:14px;padding:6px 12px}}

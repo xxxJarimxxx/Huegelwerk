@@ -208,7 +208,18 @@ window.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (draft) { draft = null; preview = null; draw(); } else setTool(null);
 });
-document.getElementById('newMap').addEventListener('click', () => { generateMap(); hover = null; centerCamera(); draw(); });
+// „Neue Karte“ fragt erst nach – ein versehentlicher Tipp soll nicht das ganze Spiel löschen.
+// Der Ja-Knopf reagiert erst nach einer halben Sekunde, damit ein Doppeltipp nicht durchrutscht.
+const newMapDlg = document.getElementById('newMapDlg');
+let newMapOpened = 0;
+document.getElementById('newMap').addEventListener('click', () => { newMapOpened = Date.now(); newMapDlg.showModal(); });
+document.getElementById('newMapNo').addEventListener('click', () => newMapDlg.close());
+document.getElementById('newMapYes').addEventListener('click', () => {
+  if (Date.now() - newMapOpened < 500) return;
+  newMapDlg.close();
+  generateMap(); hover = null; centerCamera(); updateStock(); draw();
+  toast('Neue Karte – viel Spaß!', true);
+});
 window.addEventListener('resize', resize);
 // Lageranzeige und Meldungen immer unter der oberen Leiste halten (sie ist auf dem Handy höher)
 const bar = document.querySelector('.bar');

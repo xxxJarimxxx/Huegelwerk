@@ -3,9 +3,18 @@
 
 const msgEl = document.getElementById('msg');
 let msgTimer = 0;
+// Meldung oben in der Mitte. Liegt dort die Lageranzeige (auf dem Handy fast immer), rückt die
+// Meldung darunter. Lange Texte (z. B. Gebäude-Infos) bleiben länger stehen, damit man sie lesen kann.
 function toast(text, ok) {
   msgEl.textContent = text; msgEl.className = 'msg show' + (ok ? ' ok' : '');
-  clearTimeout(msgTimer); msgTimer = setTimeout(() => msgEl.className = 'msg' + (ok ? ' ok' : ''), 1800);
+  placeToast();
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => msgEl.className = 'msg' + (ok ? ' ok' : ''), Math.min(6000, 1800 + text.length * 35));
+}
+function placeToast() {
+  msgEl.style.top = '';
+  const m = msgEl.getBoundingClientRect(), s = document.getElementById('stock').getBoundingClientRect();
+  if (s.height && m.left < s.right && m.right > s.left && m.top < s.bottom && m.bottom > s.top) msgEl.style.top = (s.bottom + 8) + 'px';
 }
 
 // ---------- Kamera ----------
