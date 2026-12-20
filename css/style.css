@@ -105,3 +105,9 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:10
 .dlg-btns button{min-height:44px;padding:8px 14px}
 .dlg-btns .danger{background:#b8321f;color:#fff}
 @media (max-width:600px){.msg{font-size:14px;padding:6px 12px}}
+/* Als App vom Home-Bildschirm (iPhone): Safari meldet dort eine zu kleine Fensterhöhe, unten blieb
+   ein dunkler Balken. Dann nimmt das Spiel die volle Bildschirmhöhe (--app-h, aus start/steuerung.js)
+   und die Knöpfe unten sitzen am echten unteren Rand (Abstand zum Home-Strich über safe-area). */
+html.app,html.app body{height:var(--app-h,100%)}
+html.app body{position:relative}
+html.app #game,html.app .zoom,html.app .menu,html.app .info{position:absolute}

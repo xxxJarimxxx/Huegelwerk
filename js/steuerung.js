@@ -211,7 +211,17 @@ document.getElementById('newMapYes').addEventListener('click', () => {
   saveGame();                                           // der alte Spielstand wird ersetzt
   toast('Neue Karte – viel Spaß!', true);
 });
-window.addEventListener('resize', resize);
+// iPhone-App vom Home-Bildschirm: volle Bildschirmhöhe nutzen (sonst bleibt unten ein Balken frei).
+// screen.width/height gelten auf dem iPhone immer fürs Hochformat, daher je nach Drehung tauschen.
+function fitApp() {
+  if (!navigator.standalone) return;
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  document.documentElement.classList.add('app');
+  document.documentElement.style.setProperty('--app-h', Math.max(full, window.innerHeight) + 'px');
+}
+fitApp();
+window.addEventListener('resize', () => { fitApp(); resize(); });
 // Lageranzeige und Meldungen immer unter der oberen Leiste halten (sie ist auf dem Handy höher)
 const bar = document.querySelector('.bar');
 const fitBar = () => document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
