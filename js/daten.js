@@ -61,7 +61,6 @@ const info = document.getElementById('info');
 let heights = [];   // Höhe je Punkt (0–9)
 let tris = new Uint8Array(MAP_W * MAP_H * 2);  // Geländeart je Dreieck (255 = kein Dreieck)
 let map = [];       // häufigste Geländeart rund um einen Punkt (zur Anzeige)
-let showHeights = false;
 
 // ---------- Gebäude ----------
 // Ein Gebäude steht auf einem Punkt. Unten rechts davor liegt sein Eingang

@@ -76,26 +76,6 @@ function draw() {
   const y1 = Math.min(MAP_H - 1, Math.ceil((brc.y - TOP + MAX_H * HSTEP) / TH) + 1);
   const x0 = Math.max(0, Math.floor(tl.x / TW) - 1), x1 = Math.min(MAP_W - 1, Math.ceil(brc.x / TW) + 1);
 
-  if (showHeights && cam.zoom >= 0.7) {
-    // Dreiecksraster als feine Linien
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1 / cam.zoom;
-    ctx.beginPath();
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      for (const [a, b] of neighbors(x, y).slice(1, 2).concat(neighbors(x, y).slice(4))) {
-        if (!inMap(a, b)) continue;
-        ctx.moveTo(px(x, y), py(x, y)); ctx.lineTo(px(a, b), py(a, b));
-      }
-    }
-    ctx.stroke();
-    // Höhenzahl an jedem Punkt
-    ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const h = heights[idx(x, y)];
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.beginPath(); ctx.arc(px(x, y), py(x, y), 5.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(h, px(x, y), py(x, y) + 0.5);
-    }
-  }
   // Getreidefelder flach auf dem Boden: jung grün, reif goldgelb, mit Furchen
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);
@@ -231,7 +211,6 @@ function draw() {
   info.textContent = `Zoom ${Math.round(cam.zoom * 100)} %` +
     (hover ? ` · Punkt ${hover.x},${hover.y} · Höhe ${heights[idx(hover.x, hover.y)]} · ` +
       [...new Set(trisAround(hover.x, hover.y))].map(t => TERRAIN[t].name).join(', ') : '') +
-    (showHeights && cam.zoom < 0.7 ? ' · zum Anzeigen der Höhen hineinzoomen' : '') +
     ` · ${[...carriers.values()].filter(c => !c.vacant).length} Träger, ${goods.length} Waren unterwegs` +
     (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
     (tool === 'geologist' ? (geoPreview >= 0 ? ' · Lila = Suchbereich · noch einmal auf die Flagge tippen, um den Geologen zu schicken' : ' · Tippe auf eine Flagge am Berg, um den Suchbereich zu sehen') + ' · Schilder: schwarz Kohle, rot Eisenerz, gelb Gold, blaugrau Granit, weiß nichts' : '') +

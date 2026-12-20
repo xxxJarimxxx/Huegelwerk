@@ -130,15 +130,6 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zo
 
 document.getElementById('zin').addEventListener('click', () => zoomAt(W / 2, H / 2, 1.25));
 document.getElementById('zout').addEventListener('click', () => zoomAt(W / 2, H / 2, 0.8));
-const hBtn = document.getElementById('toggleH');
-hBtn.addEventListener('click', () => {
-  showHeights = !showHeights;
-  hBtn.textContent = showHeights ? 'Höhen ausblenden' : 'Höhen zeigen';
-  hBtn.setAttribute('aria-pressed', showHeights);
-  draw();
-});
-document.getElementById('legend').innerHTML =
-  TERRAIN.map(t => `<span><i style="background:${t.col}"></i>${t.name}</span>`).join('');
 // Baumenü aufbauen
 const menu = document.getElementById('menu');
 const menuTools = document.getElementById('menuTools');
