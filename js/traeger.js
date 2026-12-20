@@ -194,7 +194,9 @@ function updateCarrier(c, dt) {
     c.state = 'idle';
   }
   if (c.state === 'fetch' && here >= 0) {              // an der Flagge: Ware aufnehmen?
-    const g = goods.find(o => o.node === here && !o.taken && wantsThis(c, here, o));
+    // mehrere Waren hier? Die mit dem höchsten Rang in der Transportreihenfolge zuerst
+    let g = null;
+    for (const o of goods) if (o.node === here && !o.taken && (!g || transportRank(o.type) < transportRank(g.type)) && wantsThis(c, here, o)) g = o;
     if (g) {
       const other = here === endA(c) ? endB(c) : endA(c);
       g.taken = true; g.node = null; g.to = other; g.wait = 0; (g.seen || (g.seen = new Set())).add(here);

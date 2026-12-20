@@ -43,6 +43,37 @@ const needKey = type => FOODS.includes(type) ? 'food' : type;
 const hasKey = (b, key) => key === 'food' ? FOODS.reduce((a, f) => a + (b.input[f] || 0), 0) : (b.input[key] || 0);
 const inboundKey = (b, key) => goods.filter(g => g.dest === flagIdx(b) && needKey(g.type) === key).length;
 const storeHas = (s, key) => key === 'food' ? FOODS.some(f => s.stock[f] > 0) : s.stock[key] > 0;
+
+// ---------- Verteilung einstellen (Abend 11) ----------
+// Wenn mehrere Gebäudearten dieselbe Ware brauchen (z. B. Getreide: Mühle, Schweinezucht, Brauerei),
+// legt ein Regler 0–10 fest, wie viel jede Art davon bekommt. 0 = bekommt nichts, 10 = am meisten.
+// Je höher der Wert, desto größer der Vorrat, den das Gebäude anlegen darf, und desto öfter ist es dran.
+const DIST_DEFAULT = 5;
+const DIST_GROUPS = {};                       // Ware -> Gebäudearten, die sie brauchen (nur wenn mehrere)
+for (const t in NEEDS) for (const key in NEEDS[t]) (DIST_GROUPS[key] = DIST_GROUPS[key] || []).push(t);
+for (const key in DIST_GROUPS) if (DIST_GROUPS[key].length < 2) delete DIST_GROUPS[key];
+let distWeights = {};                         // Ware -> { Gebäudeart: 0–10 } (fehlt = DIST_DEFAULT)
+const distW = (key, type) => distWeights[key] && distWeights[key][type] !== undefined ? distWeights[key][type] : DIST_DEFAULT;
+// Wie viele Stück darf das Gebäude höchstens im Vorrat haben (inkl. unterwegs)?
+function needCap(b, key) {
+  const w = distW(key, b.type);
+  return w <= 0 ? 0 : Math.max(1, Math.round(NEEDS[b.type][key] * w / DIST_DEFAULT));
+}
+// Wer ist als Nächstes dran? Kleiner = eher. Wenig Vorrat und lange nichts bekommen zählt;
+// ein hoher Regler macht das „gerade bekommen“ weniger schlimm, so kommt das Gebäude öfter dran.
+const distScore = (b, key) => (hasKey(b, key) + inboundKey(b, key)) / needCap(b, key) +
+  ((b.recent && b.recent[key]) || 0) * DIST_DEFAULT / (4 * distW(key, b.type));
+const markRecent = (b, key) => { b.recent = b.recent || {}; b.recent[key] = (b.recent[key] || 0) + 1; };
+
+// ---------- Transportreihenfolge (Abend 11) ----------
+// Liegen an einer Flagge mehrere Waren, nimmt der Träger die, die in der Liste weiter oben steht.
+// Alle Werkzeuge zählen als eine Gruppe.
+const TRANSPORT_DEFAULT = ['board', 'stone', 'log', 'bread', 'fish', 'meat', 'grain', 'flour', 'water', 'pig',
+  'coal', 'ironore', 'gold', 'iron', 'tools', 'coin', 'weapon', 'beer'];
+let transportOrder = TRANSPORT_DEFAULT.slice();
+const transportKey = type => GOODS[type] && GOODS[type].tool ? 'tools' : type;
+function transportRank(type) { const r = transportOrder.indexOf(transportKey(type)); return r < 0 ? 99 : r; }
+
 function chooseDest(type, from) {
   let best = null, bestD = Infinity, bestB = null;
   const key = needKey(type);
@@ -50,16 +81,16 @@ function chooseDest(type, from) {
     for (const b of buildings) {
       const need = !b.site && NEEDS[b.type] && NEEDS[b.type][key];
       if (pass === 'site' && siteMissing(b, type) <= 0) continue;
-      if (pass === 'use' && !(need && hasKey(b, key) + inboundKey(b, key) < need)) continue;
+      if (pass === 'use' && !(need && hasKey(b, key) + inboundKey(b, key) < needCap(b, key))) continue;
       if (pass === 'store' && !isStore(b)) continue;
       let d = distTo(flagIdx(b)).get(from);
-      // Verbraucher gerecht beliefern: wer weniger Vorrat hat, kommt zuerst dran
-      // und wer gerade erst etwas bekommen hat, stellt sich kurz hinten an (abwechselnd beliefern)
-      if (d !== undefined && pass === 'use') d += 1000 * (hasKey(b, key) + inboundKey(b, key)) / need + 60 * ((b.recent && b.recent[key]) || 0);
+      // Verbraucher nach den Reglern beliefern: wer wenig Vorrat hat und lange nichts bekommen hat,
+      // kommt zuerst dran (siehe distScore); der Weg zählt nur wenig
+      if (d !== undefined && pass === 'use') d += 1000 * distScore(b, key);
       if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); bestB = b; }
     }
     if (best !== null) {
-      if (pass === 'use') { bestB.recent = bestB.recent || {}; bestB.recent[key] = (bestB.recent[key] || 0) + 1; }
+      if (pass === 'use') markRecent(bestB, key);
       return best;
     }
   }
@@ -93,19 +124,25 @@ function dispatch() {
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
   }
   hireCarriers();                                                // zuerst die Wege besetzen, sonst kommt nichts an
-  for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) supplyNeeds(b);
+  const wants = [];
+  for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) wants.push(b);
+  supplyNeeds(wants);
 }
-// Verarbeiter und Bergwerke holen sich, was ihnen fehlt, auch aus dem Lager
-function supplyNeeds(b) {
-  const fl = flagIdx(b), need = NEEDS[b.type];
-  if (!roadDeg[fl]) return;
-  for (const key in need) {
-    if (hasKey(b, key) + inboundKey(b, key) >= need[key]) continue;
-    const s = nearestStore(fl, key);
+// Verarbeiter und Bergwerke holen sich, was ihnen fehlt, auch aus dem Lager. Je Sekunde ein Stück
+// pro Gebäude und Ware – der Reihe nach, wie die Regler der Verteilung es wollen (wer dran ist, zuerst).
+function supplyNeeds(list) {
+  const asks = [];
+  for (const b of list) {
+    if (!roadDeg[flagIdx(b)]) continue;
+    for (const key in NEEDS[b.type]) if (hasKey(b, key) + inboundKey(b, key) < needCap(b, key)) asks.push({ b, key, s: distScore(b, key) });
+  }
+  asks.sort((p, q) => p.s - q.s);
+  for (const { b, key } of asks) {
+    const fl = flagIdx(b), s = nearestStore(fl, key);
     if (!s) continue;
     // Nahrung: die Sorte nehmen, von der dieses Lager am meisten hat
     const type = key === 'food' ? FOODS.reduce((a, f) => (s.stock[f] || 0) > (s.stock[a] || 0) ? f : a) : key;
-    s.stock[type]--;
+    s.stock[type]--; markRecent(b, key);
     goods.push({ id: nextGoodId++, type, node: flagIdx(s), dest: fl, to: null, taken: false, color: GOODS[type].color });
   }
 }
