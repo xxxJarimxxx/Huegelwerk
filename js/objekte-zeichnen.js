@@ -320,6 +320,7 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
 }
 // Was zu jedem Haus dazukommt – ob gemalt oder einfach gezeichnet: Rauch, Sprechblase, Wimpel
 function drawHouseExtras(b, T, bx, by, w, h, roofH, painted) {
+  if (T.military) drawSoldierSlots(b, bx, by, h, roofH);              // Plätze für Soldaten (Farbe = Rang)
   if (T.smoke && !b.site) {                                            // Schornstein, raucht während der Arbeit
     const cx = bx + w / 2 - 6, top = by - h - roofH * 0.55;
     ctx.fillStyle = '#5a4a44'; ctx.fillRect(cx - 2.5, top - 8, 5, 10);

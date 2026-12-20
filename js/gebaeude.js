@@ -52,7 +52,10 @@ function demolish(id) {
   if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
   buildings = buildings.filter(o => o.id !== id);
   for (let i = 0; i < occupied.length; i++) if (occupied[i] === id) occupied[i] = 0;
-  if (BUILDING_TYPES[b.type].military && !b.site) computeLand();   // die Grenze zieht sich zurück
+  if (BUILDING_TYPES[b.type].military && !b.site) {
+    for (const r of b.soldiers || []) sendSoldierHome(idx(...flagOf(b.x, b.y)), r);   // die Soldaten gehen ins Lager zurück
+    computeLand();                                                 // die Grenze zieht sich zurück
+  }
   const fl = idx(...flagOf(b.x, b.y));
   for (let i = 0; i < flagOwner.length; i++) if (flagOwner[i] === id) flagOwner[i] = 0;  // Wege an der Flagge bleiben liegen
   // Waren auf dem Weg zu diesem Gebäude haben kein Ziel mehr
@@ -134,7 +137,8 @@ function finishBuilding(b, quiet) {
     const before = land.reduce((a, v) => a + v, 0);
     computeLand();
     const gain = land.reduce((a, v) => a + v, 0) - before;
-    b.status = `hält die Grenze (Umkreis ${T.radius}) · Platz für ${T.soldiers} Soldaten, noch leer`;
+    b.soldiers = []; b.sComing = 0;                     // Ränge der Soldaten im Gebäude, Soldaten auf dem Weg hierher
+    b.status = `hält die Grenze (Umkreis ${T.radius}) · wartet auf Soldaten`;
     if (!quiet) toast(`${T.name} ist fertig – ${gain > 0 ? `die Grenze rückt vor, ${gain} Felder neues Land` : 'hier war schon dein Land'}`, true);
     return;
   }
@@ -182,7 +186,7 @@ function placeHQ() {
   best = best || fallback;
   if (!best) return;
   const id = nextId++;
-  storeStock = { ...START_STOCK };
+  storeStock = { ...START_STOCK }; storeSoldiers = START_SOLDIERS.slice();
   citizens = START_CITIZENS; citizenTimer = 0;                // Bürger zu Spielbeginn
   buildings.push({ id, type: 'hq', x: best[0], y: best[1], stock: storeStock, input: {}, timer: 0, busy: false, status: '', site: null });
   for (const [a, c] of [...footprint(best[0], best[1], 2), flagOf(best[0], best[1])]) occupied[idx(a, c)] = id;

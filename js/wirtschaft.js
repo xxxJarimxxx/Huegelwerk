@@ -42,7 +42,7 @@ for (const k in RECIPES) if (Object.keys(RECIPES[k].in).length) {
 for (const k in BUILDING_TYPES) if (BUILDING_TYPES[k].ore) NEEDS[k] = { food: 3 };
 const needKey = type => FOODS.includes(type) ? 'food' : type;
 const hasKey = (b, key) => key === 'food' ? FOODS.reduce((a, f) => a + (b.input[f] || 0), 0) : (b.input[key] || 0);
-const inboundKey = (b, key) => goods.filter(g => g.dest === flagIdx(b) && needKey(g.type) === key).length;
+const inboundKey = (b, key) => goods.filter(g => g.dest === flagIdx(b) && (g.type === key || (key === 'food' && FOODS.includes(g.type)))).length;
 const storeHas = (s, key) => key === 'food' ? FOODS.some(f => s.stock[f] > 0) : s.stock[key] > 0;
 
 // ---------- Verteilung einstellen (Abend 11) ----------
@@ -57,6 +57,7 @@ let distWeights = {};                         // Ware -> { Gebäudeart: 0–10 }
 const distW = (key, type) => distWeights[key] && distWeights[key][type] !== undefined ? distWeights[key][type] : DIST_DEFAULT;
 // Wie viele Stück darf das Gebäude höchstens im Vorrat haben (inkl. unterwegs)?
 function needCap(b, key) {
+  if (BUILDING_TYPES[b.type].military && !canTrain(b)) return 0;   // Militär: nur Training braucht Essen und Bier
   const w = distW(key, b.type);
   return w <= 0 ? 0 : Math.max(1, Math.round(NEEDS[b.type][key] * w / DIST_DEFAULT));
 }
@@ -76,11 +77,13 @@ const transportKey = type => GOODS[type] && GOODS[type].tool ? 'tools' : type;
 function transportRank(type) { const r = transportOrder.indexOf(transportKey(type)); return r < 0 ? 99 : r; }
 
 function chooseDest(type, from) {
-  let best = null, bestD = Infinity, bestB = null;
-  const key = needKey(type);
+  let best = null, bestD = Infinity, bestB = null, bestKey = null;
+  const nk = needKey(type);
   for (const pass of ['site', 'use', 'store']) {
     for (const b of buildings) {
-      const need = !b.site && NEEDS[b.type] && NEEDS[b.type][key];
+      // Bergwerke wollen „Nahrung“ (irgendeine), das Militär gezielt Brot und Fleisch
+      const N = !b.site && NEEDS[b.type], key = N && !N[nk] && N[type] ? type : nk;
+      const need = N && N[key];
       if (pass === 'site' && siteMissing(b, type) <= 0) continue;
       if (pass === 'use' && !(need && hasKey(b, key) + inboundKey(b, key) < needCap(b, key))) continue;
       if (pass === 'store' && !isStore(b)) continue;
@@ -88,10 +91,10 @@ function chooseDest(type, from) {
       // Verbraucher nach den Reglern beliefern: wer wenig Vorrat hat und lange nichts bekommen hat,
       // kommt zuerst dran (siehe distScore); der Weg zählt nur wenig
       if (d !== undefined && pass === 'use') d += 1000 * distScore(b, key);
-      if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); bestB = b; }
+      if (d !== undefined && d < bestD) { bestD = d; best = flagIdx(b); bestB = b; bestKey = key; }
     }
     if (best !== null) {
-      if (pass === 'use') markRecent(bestB, key);
+      if (pass === 'use') markRecent(bestB, bestKey);
       return best;
     }
   }
@@ -126,6 +129,7 @@ function dispatch() {
   }
   hireCarriers();                                                // zuerst die Wege besetzen, sonst kommt nichts an
   hireDonkeys();                                                 // Hauptstraßen bekommen einen Esel dazu
+  hireSoldiers();                                                // freie Plätze in Militärgebäuden füllen
   const wants = [];
   for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) wants.push(b);
   supplyNeeds(wants);
@@ -208,6 +212,8 @@ function updateBuilding(b, dt) {
   if (b.staffed === false) return;                               // ohne Arbeiter steht alles still
   const T = BUILDING_TYPES[b.type];
   if (T.ore) return updateMine(b, T, dt);
+  if (T.military) return updateTraining(b, dt);                  // Abend 14: Soldaten trainieren
+  if (b.type === 'armory') return updateArmory(b, dt);           // Abend 14: Rekruten ausrüsten
   const R = RECIPES[b.type];
   if (!R) return;
   if (b.busy) {
@@ -284,9 +290,10 @@ function updateStock() {
     stockEl.innerHTML = head + `<p class="stock-sum">${row2('board')} · ${row2('stone')} · <span>Nahrung ${food}</span> · <span>Bürger ${citizens}</span></p>`;
     return;
   }
-  const tabs = `<div class="stock-tabs" role="tablist">` + [['goods', 'Waren'], ['people', 'Leute']].map(([k, n]) =>
+  const tabs = `<div class="stock-tabs" role="tablist">` + [['goods', 'Waren'], ['people', 'Leute'], ['army', 'Soldaten']].map(([k, n]) =>
     `<button type="button" role="tab" data-tab="${k}" aria-selected="${stockTab === k}">${n}</button>`).join('') + `</div>`;
   if (stockTab === 'people') { stockEl.innerHTML = head + tabs + peopleHTML(); return; }
+  if (stockTab === 'army') { stockEl.innerHTML = head + tabs + soldiersHTML(); return; }
   stockEl.innerHTML = head + tabs +
     Object.keys(GOODS).filter(k => !GOODS[k].tool && (['log', 'board', 'stone'].includes(k) || total[k])).map(row).join('') +
     `<div class="food"><span>Nahrung gesamt</span><b>${food}</b></div>` +
@@ -304,7 +311,10 @@ function buildingInfo(b) {
     return t;
   }
   if (isStore(b)) t += b.site ? '' : ': teilt sich den Bestand mit allen anderen Lagern (siehe Lageranzeige)';
-  else if (T.military) t += ': ' + b.status;
+  else if (T.military) {
+    const n = RANKS.map((R, r) => [R, (b.soldiers || []).filter(x => x === r).length]).filter(([, c]) => c);
+    t += ': ' + b.status + (n.length ? ' · ' + n.map(([R, c]) => `${c} ${c === 1 ? R.name : R.plural}`).join(', ') : '');
+  }
   else if (T.ore) t += `: ${b.status || 'wartet'}` + (FOODS.some(f => b.input[f]) ? ` · Vorrat: ${FOODS.filter(f => b.input[f]).map(f => GOODS[f].name).join(', ')}` : '');
   else if (RECIPES[b.type]) {
     const inv = Object.keys(RECIPES[b.type].in).map(g => `${b.input[g] || 0} ${GOODS[g].name}`);

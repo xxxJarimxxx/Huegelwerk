@@ -11,6 +11,7 @@ function storeDoorPath(s, to) {                                   // vom Lagerha
 }
 function updateWalker(wk, dt) {
   if (!walk(wk, dt, !!wk.backwards)) return;
+  if (wk.soldier !== undefined) { if (!soldierArrived(wk)) turnHome(wk); return; }   // Soldat (Abend 14)
   if (wk.job === 'home') {                                       // zurück im Lager
     wk.gone = true;
     if (wk.donkey) { storeStock.donkey = (storeStock.donkey || 0) + 1; return; }   // ein Esel kommt zurück in den Stall
@@ -78,6 +79,8 @@ function population() {
   for (const c of carriers.values()) if (!c.vacant) n++;
   for (const wk of workers) if (['walker', 'builder', 'geologist'].includes(wk.kind) && !wk.donkey) n++;   // unterwegs (Esel zählen nicht)
   for (const b of buildings) if (b.staffed && b.type in WORKER_TOOL) n++;                  // arbeitet im Haus
+  n += storeSoldiers.reduce((a, c) => a + c, 0);                                          // Soldaten im Lager …
+  for (const b of buildings) if (b.soldiers) n += b.soldiers.length;                      // … und in Militärgebäuden
   return n;
 }
 const popLimit = () => POP_BASE + POP_PER_STORE * buildings.filter(b => b.type === 'storehouse' && !b.site).length;
@@ -100,6 +103,8 @@ function peopleHTML() {
   const builders = workers.filter(wk => wk.kind === 'builder').length, geos = workers.filter(wk => wk.kind === 'geologist').length;
   if (builders) jobs['Bauarbeiter'] = builders;
   if (geos) jobs['Geologen'] = geos;
+  const sol = soldierTotal();
+  if (sol) jobs['Soldaten'] = sol;
   const waiting = buildings.filter(b => b.staffed === false && !b.coming && !b.site).length;
   const line = (name, n) => `<div><span>${name}</span><b>${n}</b></div>`;
   const next = Math.ceil(CITIZEN_TIME - citizenTimer);

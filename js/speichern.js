@@ -28,7 +28,7 @@ function saveGame() {
       crop: packArr(crop), occupied: packArr(occupied), flagOwner: packArr(flagOwner), roadDeg: packArr(roadDeg), userFlag: packArr(userFlag) },
     roadEdges: [...roadEdges], growing: [...growing], cropGrowing: [...cropGrowing], reserved: [...reserved],
     buildings: buildings.map(b => ({ ...b, stock: isStoreType(b.type) ? null : b.stock })),
-    storeStock, citizens, citizenTimer, nextId, nextGoodId, nextWalkerId, nextAnimalId,
+    storeStock, storeSoldiers, citizens, citizenTimer, nextId, nextGoodId, nextWalkerId, nextAnimalId,
     goods: goods.map(g => ({ ...g, seen: g.seen ? [...g.seen] : undefined })),
     carriers: [...carriers.values()].map(c => ({ ...c, sec: undefined, good: c.good ? c.good.id : null,
       donkey: c.donkey ? { ...c.donkey, sec: undefined, good: c.donkey.good ? c.donkey.good.id : null } : null })),
@@ -49,7 +49,7 @@ function loadGame() {
     generateMap(data.seed);                                     // dieselbe Landschaft wie damals
     for (const k in data.arr) unpackArr(data.arr[k], { tree, rock, ore, oreAmt, known, crop, occupied, flagOwner, roadDeg, userFlag }[k]);
     roadEdges = new Set(data.roadEdges); growing = new Set(data.growing); cropGrowing = new Set(data.cropGrowing); reserved = new Set(data.reserved);
-    storeStock = data.storeStock;
+    storeStock = data.storeStock; storeSoldiers = data.storeSoldiers || START_SOLDIERS.slice();
     buildings = data.buildings.map(b => ({ ...b, stock: isStoreType(b.type) ? storeStock : b.stock }));
     citizens = data.citizens; citizenTimer = data.citizenTimer;
     nextId = data.nextId; nextGoodId = data.nextGoodId; nextWalkerId = data.nextWalkerId; nextAnimalId = data.nextAnimalId;

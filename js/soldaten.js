@@ -1,0 +1,156 @@
+// Hügelwerk – soldaten.js
+// Abend 14: Soldaten und Ränge.
+// - Die Rüstkammer macht aus einem freien Bürger und einer Waffe (aus der Schlosserei) einen Rekruten.
+//   Er läuft ins Lager; dort warten Soldaten (storeSoldiers, je Rang gezählt) auf einen Platz.
+// - Militärgebäude holen sich Soldaten aus dem Lager, bis alle Plätze voll sind (das leerste zuerst,
+//   die ranghöchsten Soldaten zuerst). Die Soldaten laufen selbst über die Wege hin.
+// - Training: Ein Militärgebäude mit Soldaten unter dem höchsten Rang bekommt Bier, Fleisch und Brot.
+//   Je ein Bier + Fleisch + Brot hebt nach TRAIN_TIME Sekunden den Soldaten mit dem niedrigsten Rang um eins.
+
+const RANKS = [
+  { name: 'Rekrut',        plural: 'Rekruten',        color: '#d4d0c8' },
+  { name: 'Gefreiter',     plural: 'Gefreite',        color: '#5aa04a' },
+  { name: 'Unteroffizier', plural: 'Unteroffiziere',  color: '#3d7be0' },
+  { name: 'Hauptmann',     plural: 'Hauptleute',      color: '#c8401e' },
+  { name: 'General',       plural: 'Generäle',        color: '#f2c230' }
+];
+const TOP_RANK = RANKS.length - 1;
+const TRAIN_TIME = 12;       // Sekunden je Rangstufe
+const ARM_TIME = 8;          // Sekunden, bis die Rüstkammer einen Rekruten fertig ausgerüstet hat
+const TRAIN_FOOD = ['beer', 'meat', 'bread'];
+
+// Was Militärgebäude und Rüstkammer geliefert haben wollen
+for (const k in BUILDING_TYPES) if (BUILDING_TYPES[k].military) NEEDS[k] = { beer: 2, meat: 2, bread: 2 };
+NEEDS.armory = { weapon: 4 };
+
+const isMilitary = b => BUILDING_TYPES[b.type].military;
+const canTrain = b => !!(b.soldiers && b.soldiers.some(r => r < TOP_RANK));
+const soldierTotal = () => storeSoldiers.reduce((a, n) => a + n, 0) +
+  buildings.reduce((a, b) => a + (b.soldiers ? b.soldiers.length : 0), 0) +
+  workers.filter(wk => wk.soldier !== undefined).length;
+
+// ---------- Rüstkammer ----------
+function updateArmory(b, dt) {
+  if (b.busy) {
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    b.busy = false;
+    sendSoldierHome(flagIdx(b), 0);                               // der neue Rekrut läuft ins Lager
+  }
+  if (!(b.input.weapon > 0)) { b.status = 'wartet auf Waffen (aus der Schlosserei)'; return; }
+  if (citizens < 1) { b.status = 'wartet auf einen freien Bürger'; return; }
+  b.input.weapon--; citizens--;
+  b.busy = true; b.timer = ARM_TIME; b.status = 'rüstet einen Rekruten aus';
+}
+
+// ---------- Training im Militärgebäude ----------
+function updateTraining(b, dt) {
+  if (!b.soldiers) { b.soldiers = []; b.sComing = 0; }
+  const cap = BUILDING_TYPES[b.type].soldiers, n = b.soldiers.length;
+  if (b.busy) {
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    b.busy = false;
+    let low = -1;                                                  // der Soldat mit dem niedrigsten Rang lernt dazu
+    b.soldiers.forEach((r, k) => { if (r < TOP_RANK && (low < 0 || r < b.soldiers[low])) low = k; });
+    if (low >= 0) b.soldiers[low]++;
+  }
+  const crew = `${n}/${cap} Soldaten`;
+  if (!n) { b.status = `${crew} – wartet auf Soldaten` + (b.sComing ? ` (${b.sComing} unterwegs)` : ''); return; }
+  if (!canTrain(b)) { b.status = `${crew} – alle sind Generäle`; return; }
+  const missing = TRAIN_FOOD.filter(f => !(b.input[f] > 0));
+  if (missing.length) { b.status = `${crew} – Training wartet auf ${missing.map(f => GOODS[f].name).join(', ')}`; return; }
+  for (const f of TRAIN_FOOD) b.input[f]--;
+  b.busy = true; b.timer = TRAIN_TIME;
+  const r = Math.min(...b.soldiers);
+  b.status = `${crew} – trainiert: ein ${RANKS[r].name} wird ${RANKS[r + 1].name}`;
+}
+
+// ---------- Soldaten in die Militärgebäude schicken ----------
+function hireSoldiers() {
+  const tried = new Set();
+  for (;;) {
+    let best = null, fill = 2;
+    for (const b of buildings) {
+      if (!isMilitary(b) || b.site || tried.has(b.id)) continue;
+      if (!b.soldiers) { b.soldiers = []; b.sComing = 0; }
+      const cap = BUILDING_TYPES[b.type].soldiers, have = b.soldiers.length + b.sComing;
+      if (have < cap && have / cap < fill) { fill = have / cap; best = b; }
+    }
+    if (!best) return;
+    let rank = TOP_RANK;
+    while (rank >= 0 && !(storeSoldiers[rank] > 0)) rank--;
+    if (rank < 0) return;                                          // keine Soldaten im Lager
+    const fl = flagIdx(best), s = roadDeg[fl] ? nearestStore(fl) : null;
+    const path = s && storeDoorPath(s, fl);
+    if (!path) { tried.add(best.id); continue; }                   // nicht mit einem Lager verbunden
+    storeSoldiers[rank]--; best.sComing++;
+    workers.push({ id: nextWalkerId++, kind: 'walker', job: 'soldier', soldier: rank, bld: best.id, state: 'walk',
+      path, u: 0, phase: Math.random() * 6, tool: null, carry: null, shirt: RANKS[rank].color });
+  }
+}
+// Ein Soldat am Weg-Punkt 'node' geht ins Lager (ohne Weg dorthin: sofort da)
+function sendSoldierHome(node, rank) {
+  const s = roadDeg[node] ? nearestStore(node) : null;
+  const path = s ? storeDoorPath(s, node) : null;
+  if (!path || path.length < 2) { storeSoldiers[rank]++; return; }
+  workers.push({ id: nextWalkerId++, kind: 'walker', job: 'home', soldier: rank, state: 'walk', backwards: true,
+    path, u: path.length - 1, phase: 0, tool: null, carry: null, shirt: RANKS[rank].color });
+}
+// Läufer-Soldat ist angekommen (aus updateWalker). Liefert true, wenn er versorgt ist.
+function soldierArrived(wk) {
+  if (wk.job === 'home') { storeSoldiers[wk.soldier]++; wk.gone = true; return true; }
+  const b = buildings.find(o => o.id === wk.bld);
+  if (b && b.soldiers) {
+    b.sComing = Math.max(0, (b.sComing || 0) - 1);
+    if (b.soldiers.length < BUILDING_TYPES[b.type].soldiers) { b.soldiers.push(wk.soldier); wk.gone = true; return true; }
+  }
+  return false;                                                  // kein Platz mehr: zurück ins Lager
+}
+
+// ---------- Übersicht (Lageranzeige, Reiter „Soldaten“) ----------
+function soldiersHTML() {
+  const inStore = storeSoldiers.slice(), inHouse = RANKS.map(() => 0), walking = RANKS.map(() => 0);
+  let places = 0, used = 0, houses = 0;
+  for (const b of buildings) if (isMilitary(b) && !b.site) {
+    houses++; places += BUILDING_TYPES[b.type].soldiers;
+    for (const r of b.soldiers || []) { inHouse[r]++; used++; }
+  }
+  for (const wk of workers) if (wk.soldier !== undefined) walking[wk.soldier]++;
+  const total = RANKS.map((_, r) => inStore[r] + inHouse[r] + walking[r]);
+  const sum = total.reduce((a, n) => a + n, 0);
+  const rows = RANKS.map((R, r) => `<div><span><i style="background:${R.color}"></i>${R.plural}</span><b>${total[r]}</b></div>` +
+    (total[r] ? `<p class="stock-note">im Lager ${inStore[r]} · in Gebäuden ${inHouse[r]}${walking[r] ? ` · unterwegs ${walking[r]}` : ''}</p>` : '')).join('');
+  const arm = buildings.some(b => b.type === 'armory' && !b.site);
+  return `<div><span>Soldaten gesamt</span><b>${sum}</b></div>` + rows +
+    `<div><span>Plätze belegt</span><b>${used} / ${places}</b></div>` +
+    `<div><span>Waffen im Lager</span><b>${storeStock.weapon || 0}</b></div>` +
+    (!houses ? `<p class="stock-note">Baue ein Militärgebäude – dann ziehen Soldaten ein.</p>` : '') +
+    (houses && used + workers.filter(wk => wk.job === 'soldier').length < places && !storeSoldiers.some(n => n) ?
+      `<p class="stock-note warn">Freie Plätze, aber keine Soldaten im Lager${arm ? '' : ' – baue eine Rüstkammer'}</p>` : '') +
+    `<p class="stock-note">Training im Militärgebäude: je 1 Bier + Fleisch + Brot hebt einen Soldaten um einen Rang.</p>`;
+}
+
+// ---------- Zeichnen: Plätze über dem Militärgebäude (Punkt je Platz, Farbe = Rang) ----------
+function drawSoldierSlots(b, bx, by, h, roofH) {
+  if (!b.soldiers || b.site || b.ghost) return;
+  const cap = BUILDING_TYPES[b.type].soldiers, per = Math.min(cap, 6), rows = Math.ceil(cap / per);
+  const ranks = b.soldiers.slice().sort((a, c) => c - a);
+  const top = by - h - roofH - 9 - (rows - 1) * 4.5;
+  for (let k = 0; k < cap; k++) {
+    const row = Math.floor(k / per), col = k % per, inRow = Math.min(per, cap - row * per);
+    const X = bx + (col - (inRow - 1) / 2) * 4.6, Y = top + row * 4.5;
+    ctx.beginPath(); ctx.arc(X, Y, 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = k < ranks.length ? RANKS[ranks[k]].color : 'rgba(0,0,0,0.35)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.6; ctx.stroke();
+  }
+}
+// Soldat unterwegs: Kittel in Rangfarbe, Helm und Speer
+function drawSoldier(wk, X, Y) {
+  drawCarrier({ u: 0, target: 1, phase: wk.phase, good: null }, X, Y, RANKS[wk.soldier].color);
+  const bob = Math.abs(Math.sin(wk.phase)) * 1.2;
+  ctx.fillStyle = '#8a9098'; ctx.beginPath(); ctx.arc(X, Y - 11 - bob, 2.2, Math.PI, 0); ctx.fill();   // Helm
+  ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.9;                                                     // Speer
+  ctx.beginPath(); ctx.moveTo(X + 3, Y - 2 - bob); ctx.lineTo(X + 3, Y - 17 - bob); ctx.stroke();
+  ctx.fillStyle = '#c8ccd2'; ctx.beginPath(); ctx.moveTo(X + 3, Y - 19.5 - bob); ctx.lineTo(X + 4.3, Y - 16.5 - bob); ctx.lineTo(X + 1.7, Y - 16.5 - bob); ctx.fill();
+}

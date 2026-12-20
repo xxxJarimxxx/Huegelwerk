@@ -152,7 +152,7 @@ const GROUPS = [
 ];
 const GROUP_OF = { woodcutter: 'wood', forester: 'wood', sawmill: 'wood', quarry: 'wood',
   mineCoal: 'mine', mineIron: 'mine', mineGold: 'mine', mineGranite: 'mine', storehouse: 'roads', donkeyfarm: 'roads',
-  barracks: 'military', watchtower: 'military', guardhouse: 'military', fortress: 'military', castle: 'military',
+  barracks: 'military', watchtower: 'military', guardhouse: 'military', fortress: 'military', castle: 'military', armory: 'military',
   farm: 'food', well: 'food', mill: 'food', bakery: 'food',
   fisher: 'food', hunter: 'food', pigfarm: 'food', butcher: 'food', brewery: 'food',
   smelter: 'metal', mint: 'metal', toolsmith: 'metal', weaponsmith: 'metal' };

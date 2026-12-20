@@ -188,6 +188,7 @@ function draw() {
         scene.push({ y: Math.max(Y, A.Y) + 1, draw: () => drawArrow(X, Y - 8, A.X, A.Y - 5, f) });
       }
     }
+    if (wk.soldier !== undefined) { scene.push({ y: Y + 0.5, draw: () => drawSoldier(wk, X, Y) }); continue; }
     if (wk.donkey) {                                                 // Esel auf dem Weg zur Hauptstraße oder heim
       const dir = (px(bx, by) - px(ax, ay)) * (wk.backwards ? -1 : 1) >= 0 ? 1 : -1;
       scene.push({ y: Y + 0.5, draw: () => drawDonkey(X, Y, dir, null, wk.phase, true) });

@@ -104,10 +104,11 @@ const BUILDING_TYPES = {
   guardhouse: { name: 'Wachstube',      size: 2, wall: '#aaa499', roof: '#3d5a8a', military: true, area: [70, 130, 255], radius: 8,  soldiers: 5,  towers: [0.3],            cost: { board: 3, stone: 3 } },
   fortress:   { name: 'Festung',        size: 2, wall: '#9e988c', roof: '#2f4a78', military: true, area: [70, 130, 255], radius: 10, soldiers: 8,  towers: [-0.36, 0.36],    cost: { board: 4, stone: 5 } },
   castle:     { name: 'Burg',           size: 3, wall: '#a39d90', roof: '#2a4370', military: true, area: [70, 130, 255], radius: 12, soldiers: 12, towers: [-0.38, 0, 0.38], cost: { board: 6, stone: 8 } },
+  armory:     { name: 'Rüstkammer',     size: 2, wall: '#9a8f84', roof: '#4a3a5a', cost: { board: 3, stone: 3 } },   // Abend 14: Bürger + Waffe = Rekrut
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
   hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true, radius: 9, area: [70, 130, 255] }   // steht zu Spielbeginn, nicht im Baumenü
 };
-const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4, donkey: 2,
+const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4, donkey: 2, weapon: 2, beer: 2,
   axe: 3, saw: 2, shovel: 2, pick: 4, hammer: 2, scythe: 2, rod: 2, bow: 1, cleaver: 1, rollpin: 1, tongs: 2 };   // + Startwerkzeug   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
 const BUILD_TIME_PER_UNIT = 3;                  // Sekunden Bauzeit je geliefertem Material
 let buildings = [];                         // { id, type, x, y, stock, input, site } – site: Baustelle oder null
@@ -117,7 +118,10 @@ let storeStock = {};
 // Eigenes Land (Abend 13): 1 = gehört mir. Hauptlager und fertige Militärgebäude beanspruchen
 // das Land im Umkreis ihres Radius; nur dort darf gebaut und ein Weg angelegt werden.
 let land = new Uint8Array(MAP_W * MAP_H);
-let borderEdges = [];                         // Wegstücke der Grenzlinie (Paare von Punkten), zum Zeichnen
+let borderEdges = [];
+// Soldaten (Abend 14): Anzahl je Rang, die im Lager auf einen Platz warten (Rang 0 = Rekrut … 4 = General)
+const START_SOLDIERS = [4, 0, 0, 0, 0];
+let storeSoldiers = [0, 0, 0, 0, 0];                         // Wegstücke der Grenzlinie (Paare von Punkten), zum Zeichnen
 let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäudes
 let nextId = 1;
 let tool = null;                            // gewählter Gebäudetyp, 'demolish' oder null
@@ -220,7 +224,7 @@ const WORKER_TOOL = {
   woodcutter: 'axe', forester: 'shovel', sawmill: 'saw', quarry: 'pick',
   mineCoal: 'pick', mineIron: 'pick', mineGold: 'pick', mineGranite: 'pick',
   farm: 'scythe', well: null, mill: null, bakery: 'rollpin',
-  fisher: 'rod', hunter: 'bow', pigfarm: null, butcher: 'cleaver', brewery: null, donkeyfarm: null,
+  fisher: 'rod', hunter: 'bow', pigfarm: null, butcher: 'cleaver', brewery: null, donkeyfarm: null, armory: null,
   smelter: 'tongs', mint: 'tongs', toolsmith: 'hammer', weaponsmith: 'hammer'
 };
 // ---------- Bevölkerung (Abend 10) ----------
@@ -237,7 +241,7 @@ const JOB_NAMES = {
   woodcutter: 'Holzfäller', forester: 'Förster', sawmill: 'Säger', quarry: 'Steinmetze',
   mineCoal: 'Bergleute', mineIron: 'Bergleute', mineGold: 'Bergleute', mineGranite: 'Bergleute',
   farm: 'Bauern', well: 'Brunnenwärter', mill: 'Müller', bakery: 'Bäcker', fisher: 'Fischer', hunter: 'Jäger',
-  pigfarm: 'Schweinezüchter', butcher: 'Schlachter', brewery: 'Brauer', donkeyfarm: 'Eselzüchter',
+  pigfarm: 'Schweinezüchter', butcher: 'Schlachter', brewery: 'Brauer', donkeyfarm: 'Eselzüchter', armory: 'Waffenmeister',
   smelter: 'Schmelzer', mint: 'Münzpräger', toolsmith: 'Schmiede', weaponsmith: 'Schlosser'
 };
 const idx = (x, y) => y * MAP_W + x;
