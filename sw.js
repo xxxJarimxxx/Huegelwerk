@@ -2,11 +2,12 @@
 // Macht das Spiel offline spielbar: Alle Dateien werden zwischengespeichert.
 // Mit Internet wird immer zuerst die neueste Version geholt (neue Abende kommen sofort an),
 // ohne Internet nimmt das Spiel die gespeicherte Kopie.
-const CACHE = 'huegelwerk-v6';
+const CACHE = 'huegelwerk-v7';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './fonts/alegreya-sans-500.woff2', './fonts/alegreya-sans-800.woff2',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
+  './bilder/armory.png',
   './bilder/bakery.png',
   './bilder/barracks.png',
   './bilder/brewery.png',
