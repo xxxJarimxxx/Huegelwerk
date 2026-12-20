@@ -286,7 +286,7 @@ function drawProgressBar(b, X, Y, w) {
 }
 // Wand, Dach und Tür eines Gebäudes
 function drawHouseBody(b, T, bx, by, w, h, roofH) {
-  if (b.type === 'well') return drawWell(b, bx, by);
+  if (b.type === 'well' && !sprites.well) return drawWell(b, bx, by);
   if (T.military && !sprites[b.type]) { drawMilitary(b, T, bx, by, w, h, roofH); return drawHouseExtras(b, T, bx, by, w, h, roofH, false); }
   const img = sprites[b.type];
   if (img && !(b.ghost && !b.ok)) {                                   // gemaltes Bild statt Kasten mit Dach
@@ -322,9 +322,12 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
 function drawHouseExtras(b, T, bx, by, w, h, roofH, painted) {
   if (T.military) drawSoldierSlots(b, bx, by, h, roofH);              // Plätze für Soldaten (Farbe = Rang)
   if (T.smoke && !b.site) {                                            // Schornstein, raucht während der Arbeit
-    const cx = bx + w / 2 - 6, top = by - h - roofH * 0.55;
-    ctx.fillStyle = '#5a4a44'; ctx.fillRect(cx - 2.5, top - 8, 5, 10);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeRect(cx - 2.5, top - 8, 5, 10);
+    // Bei gemalten Bildern sitzt der Schornstein oben links im Bild: dort nur Rauch zeichnen
+    const cx = painted ? bx - w * 0.3 : bx + w / 2 - 6, top = painted ? by - h - roofH * 0.75 : by - h - roofH * 0.55;
+    if (!painted) {
+      ctx.fillStyle = '#5a4a44'; ctx.fillRect(cx - 2.5, top - 8, 5, 10);
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeRect(cx - 2.5, top - 8, 5, 10);
+    }
     if (b.busy && !b.ghost) {
       const t = performance.now() / 1000;
       for (let k = 0; k < 3; k++) {

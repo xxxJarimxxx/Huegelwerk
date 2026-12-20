@@ -82,7 +82,9 @@ function demolish(id) {
 const HOUSE = { w: [0, 20, 30, 42], h: [0, 14, 18, 26], roof: [0, 9, 12, 16] };
 // Gemalte Gebäudebilder (Ordner bilder/, Dateiname = Gebäudetyp). Gebäude ohne Bild
 // behalten das einfache gezeichnete Haus. Neue Bilder hier in die Liste eintragen.
-const SPRITE_TYPES = ['hq'];
+const SPRITE_TYPES = ['hq', 'woodcutter', 'forester', 'sawmill', 'quarry', 'mineCoal', 'mineIron', 'mineGold', 'mineGranite',
+  'farm', 'well', 'mill', 'bakery', 'fisher', 'hunter', 'pigfarm', 'butcher', 'brewery', 'smelter', 'mint', 'toolsmith',
+  'weaponsmith', 'donkeyfarm', 'barracks', 'watchtower', 'guardhouse', 'fortress', 'castle', 'storehouse'];
 const SPRITE_SCALE = 1.5;                            // Bild ist so viel breiter als das einfache Haus
 const sprites = {};
 for (const t of SPRITE_TYPES) {
