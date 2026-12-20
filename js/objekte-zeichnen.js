@@ -175,7 +175,7 @@ function drawCarrier(c, X, Y, shirt) {
 // Platzhalter-Gebäude: ein Kasten mit Dach, darunter die Flagge am Eingang
 function drawBuilding(b) {
   const T = BUILDING_TYPES[b.type], sz = T.size;
-  const w = HOUSE.w[sz], h = HOUSE.h[sz], roofH = HOUSE.roof[sz];
+  const D = houseDims(b.type), w = D.w, h = D.h, roofH = D.roof;
   const doom = tool === 'demolish' && b.id === demolishTarget;  // zum Abriss markiert
   const bx = px(b.x, b.y), by = py(b.x, b.y);
   ctx.globalAlpha = b.ghost ? 0.6 : 1;
@@ -185,9 +185,11 @@ function drawBuilding(b) {
   ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(fpx, fpy); ctx.lineTo(fpx, fpy - 12); ctx.stroke();
   ctx.fillStyle = '#c8281e'; ctx.beginPath(); ctx.moveTo(fpx, fpy - 12); ctx.lineTo(fpx + 8, fpy - 9.5); ctx.lineTo(fpx, fpy - 7); ctx.fill();
-  // Schatten
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.beginPath(); ctx.ellipse(bx + 3, by, w * 0.6, 4 + sz, 0, 0, Math.PI * 2); ctx.fill();
+  // Schatten (gemalte Bilder bringen ihren eigenen Boden mit)
+  if (!D.img) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(bx + 3, by, w * 0.6, 4 + sz, 0, 0, Math.PI * 2); ctx.fill();
+  }
   const site = b.site, prog = site ? site.progress : 1;
   if (site) {
     // Baustelle: Erdfläche, vier Pfosten und das gelieferte Material daneben
@@ -255,6 +257,11 @@ function drawProgressBar(b, X, Y, w) {
 // Wand, Dach und Tür eines Gebäudes
 function drawHouseBody(b, T, bx, by, w, h, roofH) {
   if (b.type === 'well') return drawWell(b, bx, by);
+  const img = sprites[b.type];
+  if (img && !(b.ghost && !b.ok)) {                                   // gemaltes Bild statt Kasten mit Dach
+    ctx.drawImage(img, bx - w / 2, by - h - roofH + 3, w, h + roofH);
+    return drawHouseExtras(b, T, bx, by, w, h, roofH, true);
+  }
   ctx.fillStyle = b.ghost && !b.ok ? '#c33' : T.wall;
   ctx.fillRect(bx - w / 2, by - h, w, h);
   ctx.fillStyle = b.ghost && !b.ok ? '#811' : T.roof;
@@ -278,6 +285,10 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
     }
     ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
   }
+  drawHouseExtras(b, T, bx, by, w, h, roofH, false);
+}
+// Was zu jedem Haus dazukommt – ob gemalt oder einfach gezeichnet: Rauch, Sprechblase, Wimpel
+function drawHouseExtras(b, T, bx, by, w, h, roofH, painted) {
   if (T.smoke && !b.site) {                                            // Schornstein, raucht während der Arbeit
     const cx = bx + w / 2 - 6, top = by - h - roofH * 0.55;
     ctx.fillStyle = '#5a4a44'; ctx.fillRect(cx - 2.5, top - 8, 5, 10);
@@ -298,7 +309,7 @@ function drawHouseBody(b, T, bx, by, w, h, roofH) {
     if (t) { ctx.fillStyle = GOODS[t].color; ctx.fillRect(X - 3.5, Y - 3.5, 7, 7); ctx.strokeStyle = '#0008'; ctx.lineWidth = 1; ctx.strokeRect(X - 3.5, Y - 3.5, 7, 7); }
     else { ctx.fillStyle = '#7a1e14'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', X, Y + 3.5); }
   }
-  if (b.type === 'hq') {                                               // Wimpel auf dem Hauptlager
+  if (b.type === 'hq' && !painted) {                                   // Wimpel auf dem Hauptlager (das Bild hat eine Wetterfahne)
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx, by - h - roofH); ctx.lineTo(bx, by - h - roofH - 10); ctx.stroke();
     ctx.fillStyle = '#e9b44c'; ctx.beginPath(); ctx.moveTo(bx, by - h - roofH - 10); ctx.lineTo(bx + 8, by - h - roofH - 8); ctx.lineTo(bx, by - h - roofH - 6); ctx.fill();

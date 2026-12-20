@@ -7,6 +7,7 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 ## Dateien
 - `index.html`: die Seite
 - `css/style.css`: Aussehen von Leiste, Menü und Anzeigen
+- `bilder/`: gemalte Gebäudebilder (PNG mit durchsichtigem Hintergrund)
 - `js/`: der Spielcode, die Übersicht steht oben in `js/daten.js`
 
 ## Stand
@@ -33,3 +34,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Sicherheitsfrage vor „Neue Karte“ (Ja-Knopf erst nach einer halben Sekunde aktiv); Meldungen und Gebäude-Infos rücken unter die Lageranzeige statt von ihr verdeckt zu werden und bleiben bei langen Texten länger stehen
 - Obere Leiste schlanker: nur noch Name und „Neue Karte“ (Geländelegende und Höhenanzeige entfernt) – mehr Platz für die Karte auf dem Handy
 - Hauptlager steht immer an einer Stelle mit genug Bauplatz ringsum (bis 6 Schritte: mindestens 60 freie Plätze, davon 30 mittelgroße) und Bäumen in der Nähe; unter solchen Stellen die nächste zur Kartenmitte
+- Gemalte Gebäudebilder (Ordner bilder/, Name = Gebäudetyp, Liste SPRITE_TYPES in gebaeude.js); erstes Bild: Hauptlager. Gebäude ohne Bild behalten das einfache Haus; Bauphase, Rauch, Sprechblasen und Antippen funktionieren auch mit Bild

@@ -55,8 +55,7 @@ function onTap(sx, sy) {
     // Zuerst das Haus selbst, sonst ein Weg, sonst das Gebäude über Grundfläche/Flagge
     const pick = pickPoint(w.x, w.y);
     const front = buildings.slice().sort((a, b) => b.y - a.y || b.x - a.x);
-    const house = front.find(b => { const sz = BUILDING_TYPES[b.type].size, bx = px(b.x, b.y), by = py(b.x, b.y);
-      return w.x >= bx - HOUSE.w[sz] / 2 - 3 && w.x <= bx + HOUSE.w[sz] / 2 + 3 && w.y >= by - HOUSE.h[sz] - HOUSE.roof[sz] && w.y <= by + 4; });
+    const house = front.find(b => onHouse(b, w.x, w.y));
     const r = roadPointAt(w.x, w.y);
     if (house) demolish(house.id);
     else if (r >= 0) removeRoad(roadChainAt(r));

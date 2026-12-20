@@ -75,15 +75,34 @@ function demolish(id) {
 }
 // Maße des Platzhalter-Hauses je Größe (für Zeichnen und Antippen)
 const HOUSE = { w: [0, 20, 30, 42], h: [0, 14, 18, 26], roof: [0, 9, 12, 16] };
+// Gemalte Gebäudebilder (Ordner bilder/, Dateiname = Gebäudetyp). Gebäude ohne Bild
+// behalten das einfache gezeichnete Haus. Neue Bilder hier in die Liste eintragen.
+const SPRITE_TYPES = ['hq'];
+const SPRITE_SCALE = 1.5;                            // Bild ist so viel breiter als das einfache Haus
+const sprites = {};
+for (const t of SPRITE_TYPES) {
+  const img = new Image();
+  img.onload = () => { sprites[t] = img; if (typeof draw === 'function') draw(); };
+  img.src = `bilder/${t}.png`;
+}
+// Breite und Höhe eines Gebäudes in der Welt: mit Bild die Bildmaße, sonst das einfache Haus
+// (h = Wand, roof = Dach; beim Bild einfach 60 % / 40 % der Bildhöhe)
+function houseDims(type) {
+  const sz = BUILDING_TYPES[type].size, img = sprites[type];
+  if (!img) return { w: HOUSE.w[sz], h: HOUSE.h[sz], roof: HOUSE.roof[sz], img: null };
+  const w = HOUSE.w[sz] * SPRITE_SCALE, H = w * img.naturalHeight / img.naturalWidth;
+  return { w, h: H * 0.6, roof: H * 0.4, img };
+}
+// Liegt die Weltposition (wx, wy) auf dem gezeichneten Haus?
+function onHouse(b, wx, wy) {
+  const d = houseDims(b.type), bx = px(b.x, b.y), by = py(b.x, b.y);
+  return wx >= bx - d.w / 2 - 3 && wx <= bx + d.w / 2 + 3 && wy >= by - d.h - d.roof && wy <= by + 4;
+}
 // Welches Gebäude liegt an dieser Weltposition? Zuerst das gezeichnete Haus
 // (vorne liegende zuerst), sonst der Punkt darunter (Grundfläche oder Flagge).
 function buildingAt(wx, wy) {
   const front = buildings.slice().sort((a, b) => b.y - a.y || b.x - a.x);
-  for (const b of front) {
-    const sz = BUILDING_TYPES[b.type].size, bx = px(b.x, b.y), by = py(b.x, b.y);
-    if (wx >= bx - HOUSE.w[sz] / 2 - 3 && wx <= bx + HOUSE.w[sz] / 2 + 3 &&
-        wy >= by - HOUSE.h[sz] - HOUSE.roof[sz] && wy <= by + 4) return b.id;
-  }
+  for (const b of front) if (onHouse(b, wx, wy)) return b.id;
   const p = pickPoint(wx, wy);
   return p ? occupied[idx(p.x, p.y)] : 0;
 }
