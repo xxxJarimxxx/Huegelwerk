@@ -71,8 +71,9 @@ function updateBuilder(wk, dt) {
 // ---------- Arbeiter laufen und arbeiten ----------
 const stepTimeW = (a, b) => 0.8 + 0.3 * Math.abs(heights[a] - heights[b]);
 // Arbeiter läuft seinen Weg entlang; true, wenn er angekommen ist
+// (vorwärts bis zum Ende – oder nur bis wk.stop, z. B. der Jäger vor dem Tier)
 function walk(wk, dt, backwards) {
-  const p = wk.path, end = backwards ? 0 : p.length - 1;
+  const p = wk.path, end = backwards ? 0 : wk.stop !== undefined ? wk.stop : p.length - 1;
   if (wk.u === end) return true;
   const k = backwards ? Math.ceil(wk.u) - 1 : Math.floor(wk.u);
   const step = dt / stepTimeW(p[k], p[k + 1]);
@@ -113,7 +114,9 @@ function farmerChoose(wk, b, fl) {
   wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
   wk.state = 'out'; b.status = wk.job === 'harvest' ? 'geht ernten' : 'geht säen';
 }
-// Jäger: pirscht sich an ein Wildtier in der Nähe heran (das Tier bleibt dann stehen)
+// Jäger: pirscht sich an ein Wildtier in der Nähe heran (das Tier bleibt dann stehen),
+// bleibt zwei Felder davor stehen, spannt den Bogen und schießt, holt dann das erlegte Tier
+const HUNT = { aim: 1.4, arrow: 0.45, pickup: 0.9 };              // Sekunden: zielen, Pfeilflug, aufheben
 function hunterChoose(wk, b, fl) {
   if (ownGoodsAt(b) >= 6) { b.status = 'wartet: vor der Tür liegt zu viel Ware'; return; }
   const free = new Map(animals.filter(a => !a.hunted && a.t >= 1).map(a => [a.i, a]));
@@ -122,7 +125,30 @@ function hunterChoose(wk, b, fl) {
   const a = free.get(path[path.length - 1]);
   a.hunted = true; wk.prey = a.id; wk.job = 'hunt';
   wk.path = path; wk.u = 0; wk.goal = path[path.length - 1];
-  wk.state = 'out'; b.status = 'geht auf die Jagd';
+  wk.stop = Math.max(0, path.length - 3);                         // zwei Felder vor dem Tier
+  wk.state = 'out'; b.status = 'pirscht sich an das Wild heran';
+}
+// Die Jagd, Schritt für Schritt (ab dem Moment, in dem er vor dem Tier steht)
+function updateHunt(wk, b, dt) {
+  const a = animals.find(o => o.id === wk.prey);
+  if (wk.state === 'aim') {                                       // Bogen spannen und zielen
+    wk.timer -= dt;
+    if (wk.timer > 0) return;
+    wk.state = 'shoot'; wk.timer = HUNT.arrow; b.status = 'schießt';
+  } else if (wk.state === 'shoot') {                              // der Pfeil fliegt
+    wk.timer -= dt;
+    if (wk.timer > 0) return;
+    if (a) a.dead = true;                                         // getroffen: das Tier fällt um
+    wk.state = 'fetch'; wk.stop = undefined; b.status = 'holt das erlegte Wild';
+  } else if (wk.state === 'fetch') {                              // hinlaufen
+    if (!walk(wk, dt, false)) return;
+    wk.state = 'pickup'; wk.timer = HUNT.pickup; b.status = 'hebt das Wild auf';
+  } else if (wk.state === 'pickup') {                             // aufheben und heimtragen
+    wk.timer -= dt; wk.phase += dt * 6;
+    if (wk.timer > 0) return;
+    if (a) { animals = animals.filter(o => o !== a); animalRespawn.push({ t: 60, near: a.i }); wk.carry = 'meat'; }
+    wk.prey = 0; wk.state = 'back'; b.status = 'bringt das Fleisch nach Hause';
+  }
 }
 function updateWorker(wk, dt) {
   const b = buildings.find(o => o.id === wk.bld);
@@ -148,11 +174,14 @@ function updateWorker(wk, dt) {
       wk.path = path; wk.u = 0; wk.goal = path[path.length - 1]; reserved.add(wk.goal);
       wk.state = 'out'; b.status = 'geht pflanzen';
     }
+  } else if (['aim', 'shoot', 'fetch', 'pickup'].includes(wk.state)) {
+    updateHunt(wk, b, dt);
   } else if (wk.state === 'out') {
     if (!walk(wk, dt, false)) return;
+    if (wk.job === 'hunt') { wk.state = 'aim'; wk.timer = HUNT.aim; b.status = 'spannt den Bogen und zielt'; return; }
     const G = GATHER[wk.kind];
-    wk.state = 'work'; wk.timer = G ? G.time : wk.job === 'harvest' ? 3 : wk.job === 'hunt' ? 2 : 2.5;
-    b.status = G ? G.working : wk.job === 'harvest' ? 'erntet Getreide' : wk.job === 'sow' ? 'sät Getreide' : wk.job === 'hunt' ? 'legt an' : 'pflanzt einen Setzling';
+    wk.state = 'work'; wk.timer = G ? G.time : wk.job === 'harvest' ? 3 : 2.5;
+    b.status = G ? G.working : wk.job === 'harvest' ? 'erntet Getreide' : wk.job === 'sow' ? 'sät Getreide' : 'pflanzt einen Setzling';
   } else if (wk.state === 'work') {
     wk.timer -= dt; wk.phase += dt * 8;
     if (wk.timer > 0) return;
@@ -162,9 +191,6 @@ function updateWorker(wk, dt) {
       if (G.find(wk.goal)) { G.take(wk.goal); wk.carry = G.good; }
     } else if (wk.job === 'harvest') {
       if (crop[wk.goal] >= 1) { crop[wk.goal] = 0; wk.carry = 'grain'; computeSpots(); }
-    } else if (wk.job === 'hunt') {
-      const a = animals.find(o => o.id === wk.prey);
-      if (a) { animals = animals.filter(o => o !== a); animalRespawn.push({ t: 60, near: a.i }); wk.carry = 'meat'; }
     } else if (wk.job === 'sow') {
       if (sowable(wk.goal)) { crop[wk.goal] = 0.02; cropGrowing.add(wk.goal); computeSpots(); }
     } else if (tree[wk.goal] === 0 && !occupied[wk.goal] && !roadDeg[wk.goal]) {

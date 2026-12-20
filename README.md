@@ -27,3 +27,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Aufgeräumt nach Abend 9: wirtschaft.js aufgeteilt in natur.js, wirtschaft.js und arbeiter.js; Zeichenfunktionen der Dinge auf der Karte in objekte-zeichnen.js; ungenutzte Hilfsfunktionen entfernt (Spiel unverändert)
 - Lageranzeige einklappbar (Tipp auf „Lager“); auf dem Handy startet sie zugeklappt und zeigt dann nur Bretter, Steine und Nahrung
 - Fischer stehen direkt an der Wasserkante und angeln mit Schnur und Schwimmer ins Wasser; Wild lebt überwiegend im Wald (rund 90 %), 90 statt 60 Tiere
+- Jäger jagen mit Pfeil und Bogen: Sie schleichen sich an, bleiben ein Stück vor dem Tier stehen, zielen, schießen, laufen zum erlegten Tier und heben es auf

@@ -53,6 +53,16 @@ function drawArea(area, [r, g, b]) {
 }
 // Wildtier: brauner Körper, heller Bauch, Kopf mit kleinem Geweih
 function drawAnimal(a, X, Y, dir) {
+  if (a.dead) {                                                        // erlegt: liegt auf der Seite
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X, Y, 6, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#4a2f18'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X - 2, Y - 2); ctx.lineTo(X - 5 * dir, Y + 1); ctx.moveTo(X + 2, Y - 2); ctx.lineTo(X - 1 * dir, Y + 1.5); ctx.stroke();
+    ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.ellipse(X, Y - 2.6, 5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7a4c26'; ctx.beginPath(); ctx.ellipse(X + dir * 5.6, Y - 1.6, 1.9, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.8;                  // der Pfeil steckt noch
+    ctx.beginPath(); ctx.moveTo(X - dir * 1, Y - 4.5); ctx.lineTo(X - dir * 4, Y - 8); ctx.stroke();
+    return;
+  }
   const leg = a.t < 1 ? Math.sin(a.phase) * 1.5 : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X, Y, 5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#4a2f18'; ctx.lineWidth = 1;
@@ -95,7 +105,7 @@ function drawTree(i, X, Y) {
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
 const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a', fisher: '#3a6ea5', hunter: '#55602a' };
 function drawWorker(wk, X, Y) {
-  const moving = !['work', 'wait', 'build'].includes(wk.state);
+  const moving = !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
   drawCarrier(fake, X, Y, SHIRTS[wk.kind]);
   if (wk.state === 'build') {                                          // Hammer schwingen
@@ -105,6 +115,7 @@ function drawWorker(wk, X, Y) {
     ctx.beginPath(); ctx.moveTo(X + 2, Y - 7); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.fillStyle = '#555'; ctx.fillRect(hx - 1.2, hy - 1.2, 2.4, 2.4);
   }
+  if (wk.kind === 'hunter') return drawHunterBow(wk, X, Y);
   if (wk.state === 'work' && wk.kind === 'fisher' && wk.waterDir) {   // Angel zum Wasser hin, Schnur mit Schwimmer
     const s = wk.waterDir.dx < 0 ? -1 : 1, bob = Math.sin(wk.phase * 0.5) * 0.8;
     const tx = X + s * 11, ty = Y - 13;                                // Spitze der Angel
@@ -119,6 +130,33 @@ function drawWorker(wk, X, Y) {
     ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(X + 2, Y - 7); ctx.lineTo(X + 2 + Math.cos(a - 0.6) * 6, Y - 7 + Math.sin(a - 0.6) * 6); ctx.stroke();
   }
+}
+// Bogen des Jägers: beim Laufen über der Schulter, beim Zielen gespannt mit Pfeil, nach dem Schuss entspannt
+function drawHunterBow(wk, X, Y) {
+  const aiming = (wk.state === 'aim' || wk.state === 'shoot') && wk.aim;
+  ctx.strokeStyle = '#6b3f1c'; ctx.lineWidth = 1.3;
+  if (!aiming) {                                                       // über der Schulter
+    ctx.beginPath(); ctx.arc(X - 2.5, Y - 8.5, 4.5, -1.2, 1.2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(235,225,200,0.9)'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(X - 2.5 + Math.cos(-1.2) * 4.5, Y - 8.5 + Math.sin(-1.2) * 4.5); ctx.lineTo(X - 2.5 + Math.cos(1.2) * 4.5, Y - 8.5 + Math.sin(1.2) * 4.5); ctx.stroke();
+    return;
+  }
+  const s = wk.aim.X >= X ? 1 : -1, cx = X + s * 2.5, cy = Y - 8, r = 5.5, a0 = s > 0 ? -1.15 : Math.PI - 1.15, a1 = s > 0 ? 1.15 : Math.PI + 1.15;
+  const ex0 = cx + Math.cos(a0) * r, ey0 = cy + Math.sin(a0) * r, ex1 = cx + Math.cos(a1) * r, ey1 = cy + Math.sin(a1) * r;
+  ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
+  const pull = wk.state === 'aim' ? Math.min(1, (HUNT.aim - wk.timer) / 0.6) : 0;   // Sehne langsam spannen
+  const nx = (ex0 + ex1) / 2 - s * 3.5 * pull, ny = cy;              // Mitte der Sehne
+  ctx.strokeStyle = 'rgba(235,225,200,0.95)'; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(ex0, ey0); ctx.lineTo(nx, ny); ctx.lineTo(ex1, ey1); ctx.stroke();
+  if (wk.state === 'aim') { ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx + s * 10, ny); ctx.stroke(); }
+}
+// Fliegender Pfeil: f = 0 beim Jäger, 1 beim Tier (leichter Bogen nach oben)
+function drawArrow(x0, y0, x1, y1, f) {
+  const x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * 6;
+  const ang = Math.atan2((y1 - y0) - Math.cos(f * Math.PI) * 6 * Math.PI, x1 - x0);
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * 4, y - Math.sin(ang) * 4); ctx.lineTo(x + Math.cos(ang) * 4, y + Math.sin(ang) * 4); ctx.stroke();
+  ctx.fillStyle = '#eee'; ctx.fillRect(x - Math.cos(ang) * 4 - 1, y - Math.sin(ang) * 4 - 1, 2, 2);
 }
 // Träger als kleine Figur: Beine, Körper, Kopf; beim Laufen wippt er
 function drawCarrier(c, X, Y, shirt) {

@@ -56,7 +56,11 @@ function demolish(id) {
   // Waren auf dem Weg zu diesem Gebäude haben kein Ziel mehr
   for (const g of goods) if (g.dest === fl) g.dest = null;       // suchen sich ein neues Ziel
   for (const wk of workers) if (wk.bld === id && wk.goal !== undefined) reserved.delete(wk.goal);
-  for (const wk of workers) if (wk.bld === id && wk.prey) { const a = animals.find(o => o.id === wk.prey); if (a) a.hunted = false; }
+  for (const wk of workers) if (wk.bld === id && wk.prey) {        // gejagtes Tier wird frei, ein erlegtes bleibt nicht liegen
+    const a = animals.find(o => o.id === wk.prey);
+    if (a && a.dead) { animals = animals.filter(o => o !== a); animalRespawn.push({ t: 60, near: a.i }); }
+    else if (a) a.hunted = false;
+  }
   workers = workers.filter(wk => wk.bld !== id);
   if (b.staffed && b.tool) storeStock[b.tool] = (storeStock[b.tool] || 0) + 1;   // der Arbeiter bringt sein Werkzeug zurück
   if (selected === id) selected = 0;

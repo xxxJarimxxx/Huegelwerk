@@ -176,7 +176,7 @@ function draw() {
     if (known[i] && !occupied[i]) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawMarker(i, X, Y) }); }
   }
   for (const wk of workers) {
-    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick'].includes(wk.state)) continue;
+    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup'].includes(wk.state)) continue;
     const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
     const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
     const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
@@ -186,14 +186,22 @@ function draw() {
       X += water.dx * 0.42; Y += water.dy * 0.42;
       wk.waterDir = water;
     } else if (wk.state === 'work') X -= 6;                           // steht neben dem Baum
+    if (wk.state === 'pickup') { X -= 5; Y += 1; }                    // Jäger bückt sich neben das Tier
     if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
+    if (wk.kind === 'hunter') {                                      // Jäger: wohin zielt er, wo fliegt der Pfeil?
+      const a = wk.prey && animals.find(o => o.id === wk.prey);
+      wk.aim = a ? animalXY(a) : null;
+      if (wk.state === 'shoot' && wk.aim) {
+        const f = 1 - Math.max(0, wk.timer) / HUNT.arrow, A = wk.aim;
+        scene.push({ y: Math.max(Y, A.Y) + 1, draw: () => drawArrow(X, Y - 8, A.X, A.Y - 5, f) });
+      }
+    }
     scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
   }
   for (const a of animals) {                                         // Wildtiere
-    const [ax, ay] = P(a.from), [bx, by] = P(a.i);
+    const [bx, by] = P(a.i);
     if (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1) continue;
-    const X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * a.t, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * a.t;
-    const dir = px(bx, by) >= px(ax, ay) ? 1 : -1;
+    const { X, Y, dir } = animalXY(a);
     scene.push({ y: Y, draw: () => drawAnimal(a, X, Y, dir) });
   }
   for (const c of carriers.values()) {
@@ -238,6 +246,12 @@ function markerInfo(i) {
   return `Schild des Geologen: ${ORES[ore[i]].name} – noch ${oreAmt[i]} Ladungen im Berg`;
 }
 // ---------- Maus über der Karte ----------
+// Wo steht ein Tier gerade (es kann zwischen zwei Punkten unterwegs sein), und wohin schaut es?
+function animalXY(a) {
+  const [ax, ay] = P(a.from), [bx, by] = P(a.i);
+  return { X: px(ax, ay) + (px(bx, by) - px(ax, ay)) * a.t, Y: py(ax, ay) + (py(bx, by) - py(ax, ay)) * a.t,
+    dir: px(bx, by) >= px(ax, ay) ? 1 : -1 };
+}
 function updateHover(sx, sy) {
   const w = screenToWorld(sx, sy); hover = pickPoint(w.x, w.y);
   demolishTarget = tool === 'demolish' ? buildingAt(w.x, w.y) : 0;
