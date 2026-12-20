@@ -105,6 +105,27 @@ function endPointer(e) {
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hover = null; demolishTarget = 0; draw(); } });
+// iPhone/Safari: Die ganze Seite darf nicht zoomen (sonst rutscht die obere Leiste aus dem Bild
+// und man kommt nicht mehr an die Knöpfe). Gezoomt wird nur die Karte, mit zwei Fingern oder + und −.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;                                    // schnelles Doppeltippen (z. B. auf +) zoomt sonst die Seite
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouchEnd < 350 && e.target !== canvas) {
+    e.preventDefault();
+    const b = e.target.closest && e.target.closest('button');
+    if (b) b.click();                                    // der zweite Tipp zählt trotzdem
+  }
+  lastTouchEnd = now;
+}, { passive: false });
+// Falls die Seite doch einmal vergrößert wurde: zurück auf normale Größe
+if (window.visualViewport) visualViewport.addEventListener('resize', () => {
+  if (visualViewport.scale <= 1.01) return;
+  const m = document.querySelector('meta[name=viewport]'), c = m.content;
+  m.content = 'width=device-width, initial-scale=1, maximum-scale=1';
+  setTimeout(() => { m.content = c; }, 50);
+});
 canvas.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
 document.getElementById('zin').addEventListener('click', () => zoomAt(W / 2, H / 2, 1.25));

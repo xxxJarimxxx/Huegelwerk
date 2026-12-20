@@ -90,3 +90,8 @@ button:focus-visible{outline:3px solid #fff}
 .stock .stock-tabs button[aria-selected="true"]{background:var(--accent);color:var(--wood)}
 .stock .stock-note{margin:2px 0 4px;font-size:12px;opacity:.9;max-width:220px}
 .stock .stock-note.warn{color:#ffd27a;font-weight:700}
+/* iPhone/Safari: Safari beachtet „user-scalable=no“ nicht. Damit ein Zwei-Finger-Griff oder ein schnelles
+   Doppeltippen auf Leiste, Menü, Knöpfe oder Lageranzeige nicht die ganze SEITE vergrößert (dann rutscht die
+   obere Leiste aus dem Bild), ist das Seiten-Zoomen überall abgeschaltet. Die Karte zoomt weiter selbst. */
+html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+.menu-tools{touch-action:pan-y}                  /* das Baumenü darf weiter rollen */
