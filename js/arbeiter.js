@@ -1,19 +1,31 @@
 // Hügelwerk – arbeiter.js
-// Alle Figuren außer den Trägern: Arbeiter suchen (mit Werkzeug), Wege querfeldein,
+// Alle Figuren außer den Trägern: Arbeiter einstellen (Bürger + Werkzeug), Wege querfeldein,
 // Bauarbeiter, Sammler (Holzfäller, Förster, Steinbruch, Fischer), Bauer, Jäger und Geologe.
 
 // ---------- Arbeiter suchen ----------
-// Arbeiter für ein fertiges Gebäude: kommt nur, wenn das passende Werkzeug im Lager liegt
+// Arbeiter für ein fertiges Gebäude: ein freier Bürger aus dem Lager nimmt das passende
+// Werkzeug mit und läuft über die Wege zum Haus. Erst wenn er dort ist, beginnt die Arbeit.
 const GATHERERS = ['woodcutter', 'forester', 'quarry', 'farm', 'fisher', 'hunter'];
 function hireWorker(b) {
-  if (b.staffed || b.site) return;
+  if (b.staffed || b.site || b.coming) return;
   const t = WORKER_TOOL[b.type], fl = flagIdx(b);
-  if (!roadDeg[fl] || !nearestStore(fl)) { b.status = 'wartet auf einen Arbeiter – kein Lager über die Wege erreichbar'; return; }
-  if (t) {
-    if (!(storeStock[t] > 0)) { b.status = `wartet auf einen Arbeiter – im Lager fehlt das Werkzeug: ${GOODS[t].name}`; return; }
-    storeStock[t]--;
-  }
-  b.staffed = true; b.tool = t; b.status = '';
+  const s = roadDeg[fl] ? nearestStore(fl) : null;
+  if (!s) { b.status = 'wartet auf einen Arbeiter – kein Lager über die Wege erreichbar'; return; }
+  if (citizens < 1) { b.status = 'wartet auf einen Arbeiter – im Lager ist gerade kein Bürger frei'; return; }
+  if (t && !(storeStock[t] > 0)) { b.status = `wartet auf einen Arbeiter – im Lager fehlt das Werkzeug: ${GOODS[t].name}`; return; }
+  const path = storeDoorPath(s, fl);
+  if (!path) return;
+  if (t) storeStock[t]--;
+  citizens--;
+  path.push(idx(b.x, b.y));                                      // zum Schluss ins Haus
+  const wk = { id: nextWalkerId++, kind: 'walker', job: 'worker', bld: b.id, state: 'walk', path, u: 0,
+    phase: 0, tool: t, carry: t, shirt: SHIRTS[b.type] || '#8a6a4a' };
+  workers.push(wk); b.coming = wk.id; b.tool = t;
+  b.status = t ? `ein Arbeiter ist mit ${GOODS[t].name} unterwegs hierher` : 'ein Arbeiter ist unterwegs hierher';
+}
+// Der Arbeiter ist im Haus angekommen
+function startWork(b, t) {
+  b.staffed = true; b.coming = 0; b.tool = t; b.status = '';
   if (GATHERERS.includes(b.type)) workers.push({ bld: b.id, kind: b.type, state: 'home', timer: 2, path: null, u: 0, carry: null, phase: 0 });
 }
 
@@ -53,18 +65,19 @@ const siteReady = b => Object.keys(BUILDING_TYPES[b.type].cost).every(k => (b.si
 // Bauarbeiter: läuft über die Wege zur Baustelle, baut, und geht danach zurück ins Lager
 function updateBuilder(wk, dt) {
   const b = buildings.find(o => o.id === wk.bld);
+  if (wk.state === 'toSite' || wk.state === 'wait' || wk.state === 'build') {
+    if (!b) { wk.state = 'leave'; return; }                        // Baustelle abgerissen: zurück ins Lager
+  }
   if (wk.state === 'toSite') {
-    if (!b) { wk.gone = true; return; }
     if (walk(wk, dt, false)) wk.state = 'wait';
   } else if (wk.state === 'wait' || wk.state === 'build') {
-    if (!b) { wk.gone = true; return; }
     if (!siteReady(b)) { wk.state = 'wait'; return; }
     wk.state = 'build'; wk.phase += dt * 9;
     const T = BUILDING_TYPES[b.type], units = Object.values(T.cost).reduce((a, c) => a + c, 0);
     b.site.progress = Math.min(1, b.site.progress + dt / (units * BUILD_TIME_PER_UNIT));
     if (b.site.progress >= 1) { finishBuilding(b); wk.state = 'leave'; }
   } else if (wk.state === 'leave') {
-    if (walk(wk, dt, true)) wk.gone = true;                          // zurück im Lager
+    if (walk(wk, dt, true)) { wk.gone = true; citizens++; }          // zurück im Lager
   }
 }
 
@@ -221,10 +234,12 @@ function sendGeologist(i) {
   if (!isStop(i)) { toast('Tippe auf eine Flagge – am besten am Fuß der Berge', false); return; }
   const s = nearestStore(i);
   if (!s) { toast('Diese Flagge ist über die Wege mit keinem Lager verbunden', false); return; }
-  const road = s ? roadPath(flagIdx(s), i) : null;
+  const road = storeDoorPath(s, i);
   if (!road) return;
   const nearMountain = (() => { let n = 0; walkTo(i, GEO_RADIUS, j => { if (mineGround(j)) n++; return false; }); return n; })();
   if (!nearMountain) { toast('In der Nähe dieser Flagge gibt es kein Bergland', false); return; }
+  if (citizens < 1) { toast('Im Lager ist gerade kein Bürger frei, der Geologe werden kann', false); return; }
+  citizens--;
   workers.push({ kind: 'geologist', state: 'toSite', road, path: road, u: 0, phase: 0, timer: 0, base: i, left: 8 });
   toast('Ein Geologe ist unterwegs', true);
 }
@@ -246,6 +261,6 @@ function updateGeologist(wk, dt) {
   } else if (wk.state === 'back') {
     if (walk(wk, dt, true)) { wk.state = 'pick'; wk.path = [wk.base, wk.base]; wk.u = 0; }
   } else if (wk.state === 'leave') {
-    if (walk(wk, dt, true)) wk.gone = true;
+    if (walk(wk, dt, true)) { wk.gone = true; citizens++; }
   }
 }

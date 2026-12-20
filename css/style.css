@@ -83,3 +83,10 @@ button:focus-visible{outline:3px solid #fff}
 @media (prefers-reduced-motion:reduce){.msg{transition:none}}
 .info{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));background:#000a;border-radius:8px;
   padding:6px 10px;font-size:14px;pointer-events:none}
+/* Lageranzeige: Reiter Waren / Leute (Abend 10) */
+.stock .stock-tabs{display:flex;gap:4px;margin:0 0 6px}
+.stock .stock-tabs button{flex:1;min-height:30px;border:0;border-radius:6px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;
+  background:#0003;color:var(--ink)}
+.stock .stock-tabs button[aria-selected="true"]{background:var(--accent);color:var(--wood)}
+.stock .stock-note{margin:2px 0 4px;font-size:12px;opacity:.9;max-width:220px}
+.stock .stock-note.warn{color:#ffd27a;font-weight:700}

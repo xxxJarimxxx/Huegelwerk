@@ -28,3 +28,4 @@ Zum Spielen `index.html` im Browser öffnen. Es wird nichts installiert.
 - Lageranzeige einklappbar (Tipp auf „Lager“); auf dem Handy startet sie zugeklappt und zeigt dann nur Bretter, Steine und Nahrung
 - Fischer stehen direkt an der Wasserkante und angeln mit Schnur und Schwimmer ins Wasser; Wild lebt überwiegend im Wald (rund 90 %), 90 statt 60 Tiere
 - Jäger jagen mit Pfeil und Bogen: Sie schleichen sich an, bleiben ein Stück vor dem Tier stehen, zielen, schießen, laufen zum erlegten Tier und heben es auf
+- Abend 10: Bevölkerung – Bürger wohnen im Lager (30 zu Beginn, alle 20 s ein Neuzugang je Lager, Platz für 50 + 25 je Lagerhaus); jeder Träger, Arbeiter, Bauarbeiter und Geologe ist ein Bürger und läuft selbst vom Lager über die Wege an seinen Platz (Arbeiter tragen ihr Werkzeug auf dem Kopf); beim Abriss gehen sie mit Werkzeug zurück; Lageranzeige mit Reiter „Leute“ (Einwohner, freie Bürger, Berufe, Wege ohne Träger)

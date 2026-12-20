@@ -176,7 +176,7 @@ function draw() {
     if (known[i] && !occupied[i]) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawMarker(i, X, Y) }); }
   }
   for (const wk of workers) {
-    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup'].includes(wk.state)) continue;
+    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup', 'walk'].includes(wk.state)) continue;
     const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
     const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
     const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
@@ -205,6 +205,7 @@ function draw() {
     scene.push({ y: Y, draw: () => drawAnimal(a, X, Y, dir) });
   }
   for (const c of carriers.values()) {
+    if (c.vacant) continue;                                          // hier ist noch kein Träger
     const p = c.sec.path, k = Math.min(Math.floor(c.u), c.sec.len - 1), f = c.u - k;
     const [ax, ay] = P(p[k]), [bx, by] = P(p[k + 1]);
     if ((ax < x0 - 1 || ax > x1 + 1 || ay < y0 - 1 || ay > y1 + 1) && (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1)) continue;
@@ -222,7 +223,7 @@ function draw() {
     (hover ? ` · Punkt ${hover.x},${hover.y} · Höhe ${heights[idx(hover.x, hover.y)]} · ` +
       [...new Set(trisAround(hover.x, hover.y))].map(t => TERRAIN[t].name).join(', ') : '') +
     (showHeights && cam.zoom < 0.7 ? ' · zum Anzeigen der Höhen hineinzoomen' : '') +
-    ` · ${carriers.size} Träger, ${goods.length} Waren unterwegs` +
+    ` · ${[...carriers.values()].filter(c => !c.vacant).length} Träger, ${goods.length} Waren unterwegs` +
     (tool === 'flag' ? ' · Tippe auf einen Weg, um ihn mit einer Flagge zu teilen' : '') +
     (tool === 'geologist' ? (geoPreview >= 0 ? ' · Lila = Suchbereich · noch einmal auf die Flagge tippen, um den Geologen zu schicken' : ' · Tippe auf eine Flagge am Berg, um den Suchbereich zu sehen') + ' · Schilder: schwarz Kohle, rot Eisenerz, gelb Gold, blaugrau Granit, weiß nichts' : '') +
     (isBuildTool() && BUILDING_TYPES[tool].ore ? ' · Bergwerke nur dort, wo ein passendes Schild des Geologen steht' : '') +

@@ -61,8 +61,9 @@ function demolish(id) {
     if (a && a.dead) { animals = animals.filter(o => o !== a); animalRespawn.push({ t: 60, near: a.i }); }
     else if (a) a.hunted = false;
   }
-  workers = workers.filter(wk => wk.bld !== id);
-  if (b.staffed && b.tool) storeStock[b.tool] = (storeStock[b.tool] || 0) + 1;   // der Arbeiter bringt sein Werkzeug zurück
+  for (const wk of workers) if (wk.kind === 'walker' && wk.bld === id) turnHome(wk);   // war auf dem Weg hierher: kehrt um
+  workers = workers.filter(wk => wk.bld !== id || wk.kind === 'builder');     // der Bauarbeiter geht selbst heim
+  if (b.staffed && b.type in WORKER_TOOL) sendHome(fl, b.tool, SHIRTS[b.type]);  // der Arbeiter geht mit Werkzeug zurück ins Lager
   if (selected === id) selected = 0;
   // Schon gelieferte Baustoffe einer Baustelle gehen zurück ins Lager
   if (b.site && roadDeg[fl]) for (const k in b.site.have) for (let n = 0; n < b.site.have[k]; n++)
@@ -121,6 +122,7 @@ function placeHQ() {
   if (!best) return;
   const id = nextId++;
   storeStock = { ...START_STOCK };
+  citizens = START_CITIZENS; citizenTimer = 0;                // Bürger zu Spielbeginn
   buildings.push({ id, type: 'hq', x: best[0], y: best[1], stock: storeStock, input: {}, timer: 0, busy: false, status: '', site: null });
   for (const [a, c] of [...footprint(best[0], best[1], 2), flagOf(best[0], best[1])]) occupied[idx(a, c)] = id;
   flagOwner[idx(...flagOf(best[0], best[1]))] = id;

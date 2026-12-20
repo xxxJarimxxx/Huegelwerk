@@ -92,6 +92,7 @@ function dispatch() {
     if (!valid) g.dest = chooseDest(g.type, g.node);
     if (g.dest !== null && g.node === g.dest) deliverGood(g, g.node);
   }
+  hireCarriers();                                                // zuerst die Wege besetzen, sonst kommt nichts an
   for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) supplyNeeds(b);
 }
 // Verarbeiter und Bergwerke holen sich, was ihnen fehlt, auch aus dem Lager
@@ -145,9 +146,10 @@ function supplySite(b) {
       goods.push({ id: nextGoodId++, type, node: flagIdx(s), dest: fl, to: null, taken: false, color: GOODS[type].color });
     }
   }
-  if (!b.site.builder) {
-    const s = nearestStore(fl), path = roadPath(flagIdx(s), fl);
+  if (!b.site.builder && citizens >= 1) {
+    const s = nearestStore(fl), path = storeDoorPath(s, fl);
     if (path) {
+      citizens--;
       path.push(idx(b.x, b.y));                                    // zum Schluss auf den Bauplatz
       workers.push({ bld: b.id, kind: 'builder', state: 'toSite', path, u: 0, phase: 0, timer: 0 });
       b.site.builder = true;
@@ -161,7 +163,7 @@ function updateBuilding(b, dt) {
     const have = Object.values(b.site.have).reduce((a, c) => a + c, 0);
     const need = Object.values(BUILDING_TYPES[b.type].cost).reduce((a, c) => a + c, 0);
     if (roadDeg[flagIdx(b)] && nearestStore(flagIdx(b)))
-      b.status = b.site.progress > 0 ? 'wird gebaut' : have < need ? 'wartet auf Baumaterial' : 'wartet auf den Bauarbeiter';
+      b.status = b.site.progress > 0 ? 'wird gebaut' : have < need ? 'wartet auf Baumaterial' : b.site.builder ? 'der Bauarbeiter ist unterwegs' : citizens < 1 ? 'wartet auf einen Bauarbeiter – kein Bürger frei' : 'wartet auf den Bauarbeiter';
     return;
   }
   if (b.staffed === false) return;                               // ohne Arbeiter steht alles still
@@ -208,7 +210,9 @@ function updateEconomy(dt) {
     tree[i] = Math.min(1, tree[i] + dt / TREE_GROW_TIME);
     if (tree[i] >= 1) growing.delete(i);
   }
-  for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : wk.kind === 'geologist' ? updateGeologist(wk, dt) : updateWorker(wk, dt);
+  updateCitizens(dt);
+  for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : wk.kind === 'geologist' ? updateGeologist(wk, dt) :
+    wk.kind === 'walker' ? updateWalker(wk, dt) : updateWorker(wk, dt);
   if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
   dispatchTimer -= dt;
@@ -222,7 +226,10 @@ const stockEl = document.getElementById('stock');
 // Die Lageranzeige lässt sich einklappen (Tipp auf die Überschrift). Auf dem Handy startet sie
 // zugeklappt; zugeklappt zeigt sie nur Bretter, Steine und Nahrung in einer Zeile.
 let stockOpen = null;                                            // null = beim ersten Zeichnen nach Bildschirmgröße wählen
+let stockTab = 'goods';                                          // Reiter: 'goods' Waren, 'people' Leute (Berufsübersicht)
 stockEl.addEventListener('click', e => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { stockTab = tab.dataset.tab; updateStock(); return; }
   if (!e.target.closest('.stock-toggle')) return;
   stockOpen = !stockOpen; updateStock();
 });
@@ -235,10 +242,13 @@ function updateStock() {
     `<span>Lager${houses ? '' : ' (kein Lagerhaus)'}</span><b aria-hidden="true">▼</b></button>`;
   stockEl.classList.toggle('closed', !stockOpen);
   if (!stockOpen) {
-    stockEl.innerHTML = head + `<p class="stock-sum">${row2('board')} · ${row2('stone')} · <span>Nahrung ${food}</span></p>`;
+    stockEl.innerHTML = head + `<p class="stock-sum">${row2('board')} · ${row2('stone')} · <span>Nahrung ${food}</span> · <span>Bürger ${citizens}</span></p>`;
     return;
   }
-  stockEl.innerHTML = head +
+  const tabs = `<div class="stock-tabs" role="tablist">` + [['goods', 'Waren'], ['people', 'Leute']].map(([k, n]) =>
+    `<button type="button" role="tab" data-tab="${k}" aria-selected="${stockTab === k}">${n}</button>`).join('') + `</div>`;
+  if (stockTab === 'people') { stockEl.innerHTML = head + tabs + peopleHTML(); return; }
+  stockEl.innerHTML = head + tabs +
     Object.keys(GOODS).filter(k => !GOODS[k].tool && (['log', 'board', 'stone'].includes(k) || total[k])).map(row).join('') +
     `<div class="food"><span>Nahrung gesamt</span><b>${food}</b></div>` +
     (TOOLS.some(t => total[t]) ? `<h3>Werkzeuge</h3><div class="tools">${TOOLS.filter(t => total[t]).map(row).join('')}</div>` : '');

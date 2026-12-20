@@ -37,7 +37,8 @@ function rebuildNetwork() {
   for (const [key, sec] of sections) {
     const c = old.get(key);
     if (c) { c.sec = sec; carriers.set(key, c); old.delete(key); }
-    else carriers.set(key, { key, sec, u: sec.len / 2, target: sec.len / 2, state: 'idle', good: null, phase: Math.random() * 6 });
+    // neuer Abschnitt: noch ohne Träger (vacant) – ein Bürger kommt aus dem Lager
+    else carriers.set(key, { key, sec, u: sec.len / 2, target: sec.len / 2, state: 'idle', good: null, phase: Math.random() * 6, vacant: true, walker: 0 });
   }
   // Träger, deren Abschnitt verschwunden ist: getragene Ware zur nächsten Flagge legen
   for (const c of old.values()) {
@@ -66,6 +67,15 @@ function rebuildNetwork() {
   if (lost.length) dropGoods(lost);
   for (const c of carriers.values()) if (!c.good && c.state !== 'idle') c.state = 'idle';
   netVersion++;
+  // Träger, deren Abschnitt verschwunden ist: Liegt ihr Platz auf einem neuen Abschnitt ohne Träger
+  // (z. B. weil eine Flagge den Weg geteilt hat), arbeiten sie dort weiter. Sonst gehen sie heim.
+  for (const c of old.values()) {
+    if (c.vacant) continue;
+    const pt = c.sec.path[Math.round(c.u)];
+    const nc = [...carriers.values()].find(n => n.vacant && !n.walker && n.sec.path.includes(pt));
+    if (nc) { nc.vacant = false; nc.u = nc.target = nc.sec.path.indexOf(pt); nc.phase = c.phase; }
+    else sendHome(pt, null, '#2f5d9e');
+  }
 }
 // Flagge auf einen Weg setzen: teilt den Abschnitt, dann arbeiten zwei Träger darauf
 function placeFlag(i) {
@@ -141,7 +151,7 @@ function chooseVia(e, g) {
         const v = endA(c) === u ? endB(c) : endA(c);
         if (v === u || done.has(v) || (avoid && seen.has(v))) continue;
         const q = (queue.get(c.key + '|' + u) || 0) + (u === e && c.good ? 1 : 0);
-        const nd = du + secTime(c) * (1 + 2 * q);
+        const nd = du + secTime(c) * (1 + 2 * q) + (c.vacant ? 30 : 0);   // ohne Träger: erst warten
         if (nd < (dist.has(v) ? dist.get(v) : Infinity)) { dist.set(v, nd); first.set(v, u === e ? c.key : first.get(u)); }
       }
     }
@@ -166,6 +176,7 @@ function findWork(c) {
 // Wie lange braucht ein Träger für ein Feld? Bergauf/bergab dauert es länger.
 const stepTime = (a, b) => 0.9 + 0.35 * Math.abs(heights[a] - heights[b]);
 function updateCarrier(c, dt) {
+  if (c.vacant) return;                                 // noch kein Träger da
   const p = c.sec.path;
   // laufen, Feld für Feld
   if (c.u !== c.target) {

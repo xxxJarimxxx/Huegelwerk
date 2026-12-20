@@ -12,6 +12,7 @@
 //   natur.js             Bäume, Felsen, Wildtiere, Bodenschätze
 //   wirtschaft.js        Waren, Rezepte, Verteilung, Lager, Baustellen, Gebäude
 //   arbeiter.js          Arbeiter mit Werkzeug, Bauarbeiter, Sammler, Bauer, Jäger, Geologe
+//   bevoelkerung.js      Bürger, Neuzugänge, Wege zur Arbeit und zurück, Berufsübersicht
 //   ansicht.js           Meldungen, Kamera, Hauptzeichnung draw()
 //   objekte-zeichnen.js  Bäume, Felsen, Tiere, Figuren, Gebäude zeichnen
 //   steuerung.js         Maus, Finger, Menü
@@ -208,6 +209,23 @@ const WORKER_TOOL = {
   farm: 'scythe', well: null, mill: null, bakery: 'rollpin',
   fisher: 'rod', hunter: 'bow', pigfarm: null, butcher: 'cleaver', brewery: null,
   smelter: 'tongs', mint: 'tongs', toolsmith: 'hammer', weaponsmith: 'hammer'
+};
+// ---------- Bevölkerung (Abend 10) ----------
+// Bürger wohnen im Lager. Jeder Träger, Arbeiter, Bauarbeiter und Geologe ist einer von ihnen.
+// Ein Arbeiter = ein freier Bürger + das passende Werkzeug; er läuft über die Wege zu seinem Haus.
+const START_CITIZENS = 30;                   // freie Bürger zu Spielbeginn
+const CITIZEN_TIME = 20;                     // alle 20 Sekunden zieht je Lager ein neuer Bürger ein …
+const POP_BASE = 50, POP_PER_STORE = 25;     // … bis höchstens 50 Einwohner, +25 je Lagerhaus
+let citizens = 0;                            // freie Bürger im (gemeinsamen) Lager
+let citizenTimer = 0;
+let nextWalkerId = 1;
+// So heißt der Beruf in jedem Gebäude (für die Berufsübersicht)
+const JOB_NAMES = {
+  woodcutter: 'Holzfäller', forester: 'Förster', sawmill: 'Säger', quarry: 'Steinmetze',
+  mineCoal: 'Bergleute', mineIron: 'Bergleute', mineGold: 'Bergleute', mineGranite: 'Bergleute',
+  farm: 'Bauern', well: 'Brunnenwärter', mill: 'Müller', bakery: 'Bäcker', fisher: 'Fischer', hunter: 'Jäger',
+  pigfarm: 'Schweinezüchter', butcher: 'Schlachter', brewery: 'Brauer',
+  smelter: 'Schmelzer', mint: 'Münzpräger', toolsmith: 'Schmiede', weaponsmith: 'Schlosser'
 };
 const idx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;

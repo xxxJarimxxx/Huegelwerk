@@ -107,7 +107,7 @@ const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b',
 function drawWorker(wk, X, Y) {
   const moving = !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
-  drawCarrier(fake, X, Y, SHIRTS[wk.kind]);
+  drawCarrier(fake, X, Y, wk.shirt || SHIRTS[wk.kind]);
   if (wk.state === 'build') {                                          // Hammer schwingen
     const a = Math.sin(wk.phase) * 0.9 - 0.4;
     ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
