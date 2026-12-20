@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Grubenwerk – Glück auf!</title>
+<meta name="claude:search" content="Grubenwerk – Glück auf! ist ein selbstgebautes Mining-Spiel im Browser, Stand Abend 1: eine Welt aus Blöcken in der Seitenansicht mit Himmel, Wolken, Gras, Erde und Stein, in dem Kohle, Kupfer und Zinn glitzern. Man schiebt die Ansicht mit Maus, Finger, Mausrad oder Pfeiltasten immer tiefer, die Welt entsteht dabei Abschnitt für Abschnitt neu, und eine Weltnummer erzeugt immer dieselbe Welt. Eine Holzleiste zeigt die Tiefe in Metern, die Felswand an der Seite trägt Tiefenmarken. Ein Grabe- und Bergbauspiel im Stil klassischer Mining-Spiele.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="spiel"></canvas>
+<div class="leiste">
+  <h1>Grubenwerk <small>Glück auf!</small></h1>
+  <div class="tiefe" id="tiefe" aria-live="polite"></div>
+  <label class="samen">Welt Nr. <input id="samen" type="number" inputmode="numeric" min="1" max="999999999"></label>
+  <button id="neueWelt" type="button">Neue Welt</button>
+  <button id="oben" type="button">Zur Oberfläche</button>
+  <div class="legende" id="legende"></div>
+</div>
+<div class="zoom">
+  <button id="zin" type="button" aria-label="Hineinzoomen">+</button>
+  <button id="zout" type="button" aria-label="Herauszoomen">−</button>
+</div>
+<div class="info" id="info"></div>
+
+<script src="js/daten.js"></script>
+<script src="js/welt.js"></script>
+<script src="js/welt-zeichnen.js"></script>
+<script src="js/ansicht.js"></script>
+<script src="js/steuerung.js"></script>
+<script src="js/start.js"></script>
+</body>
+</html>
