@@ -304,6 +304,7 @@ function buildingInfo(b) {
     return t;
   }
   if (isStore(b)) t += b.site ? '' : ': teilt sich den Bestand mit allen anderen Lagern (siehe Lageranzeige)';
+  else if (T.military) t += ': ' + b.status;
   else if (T.ore) t += `: ${b.status || 'wartet'}` + (FOODS.some(f => b.input[f]) ? ` · Vorrat: ${FOODS.filter(f => b.input[f]).map(f => GOODS[f].name).join(', ')}` : '');
   else if (RECIPES[b.type]) {
     const inv = Object.keys(RECIPES[b.type].in).map(g => `${b.input[g] || 0} ${GOODS[g].name}`);

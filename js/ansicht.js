@@ -114,6 +114,7 @@ function draw() {
   const mains = mainRoadEdges();                                   // Hauptstraßen: breiter, gepflastert
   if (mains.length) { line(mains, 9, 'rgba(60,50,40,0.85)'); line(mains, 6, '#b9b2a4'); line(mains, 1.2, 'rgba(255,255,255,0.35)'); }
   if (roadTarget) line(roadTarget, 5, '#e0281c');
+  drawBorder(vis);                                                 // Landesgrenze (Abend 13)
   // Flaggen auf Wegen (Kreuzungen, Wegenden, selbst gesetzte) sind gelb; Gebäude-Eingänge zeichnet das Gebäude
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);

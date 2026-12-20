@@ -66,7 +66,7 @@ function loadGame() {
       carriers.set(key, { key, sec, u: sec.len / 2, target: sec.len / 2, state: 'idle', good: null, phase: 0, vacant: true, walker: 0 });
     workers = data.workers; animals = data.animals; animalRespawn = data.animalRespawn;
     netVersion++;
-    computeSpots();
+    computeLand();
     if (data.cam) Object.assign(cam, data.cam);
     return true;
   } catch (e) {

@@ -151,9 +151,10 @@ function generateMap(seedIn) {
   roadEdges = new Set(); roadDeg.fill(0); draft = null; preview = null;
   carriers = new Map(); sections = new Map(); userFlag.fill(0); goods = []; netVersion++; geoPreview = -1;
   workers = []; reserved.clear(); crop.fill(0); cropGrowing.clear(); placeTrees(seed); placeRocks(seed);
+  land.fill(1);                               // beim Suchen des Hauptlager-Platzes zählt noch die ganze Karte
   computeSpots();
   placeHQ();
   rocksNearHQ(seed);
   placeOres(seed); known.fill(0); placeAnimals(seed);
-  computeSpots();
+  computeLand();                              // jetzt gehört nur das Land ums Hauptlager mir (rechnet auch die Bauplätze neu)
 }

@@ -98,8 +98,14 @@ const BUILDING_TYPES = {
   toolsmith:   { name: 'Schmiede',       size: 2, wall: '#a58a6a', roof: '#3d3d46', smoke: true, cost: { board: 3, stone: 2 } },
   weaponsmith: { name: 'Schlosserei',    size: 2, wall: '#9a8f8f', roof: '#5a2222', smoke: true, cost: { board: 3, stone: 3 } },
   donkeyfarm: { name: 'Eselzucht',     size: 2, wall: '#cbbd9e', roof: '#5e5446', cost: { board: 3, stone: 2 } },   // Abend 12
+  // Militär (Abend 13): radius = so viele Schritte Land ringsum, soldiers = Plätze für Soldaten
+  barracks:   { name: 'Baracke',        size: 1, wall: '#b9ad97', roof: '#6b5a44', military: true, area: [70, 130, 255], radius: 6,  soldiers: 2,  towers: [],               cost: { board: 2, stone: 1 } },
+  watchtower: { name: 'Wachturm',       size: 1, wall: '#a9a49a', roof: '#3d5a8a', military: true, area: [70, 130, 255], radius: 7,  soldiers: 3,  towers: [0],              cost: { board: 2, stone: 2 } },
+  guardhouse: { name: 'Wachstube',      size: 2, wall: '#aaa499', roof: '#3d5a8a', military: true, area: [70, 130, 255], radius: 8,  soldiers: 5,  towers: [0.3],            cost: { board: 3, stone: 3 } },
+  fortress:   { name: 'Festung',        size: 2, wall: '#9e988c', roof: '#2f4a78', military: true, area: [70, 130, 255], radius: 10, soldiers: 8,  towers: [-0.36, 0.36],    cost: { board: 4, stone: 5 } },
+  castle:     { name: 'Burg',           size: 3, wall: '#a39d90', roof: '#2a4370', military: true, area: [70, 130, 255], radius: 12, soldiers: 12, towers: [-0.38, 0, 0.38], cost: { board: 6, stone: 8 } },
   storehouse: { name: 'Lagerhaus',      size: 2, wall: '#d9973f', roof: '#8a4a1a', cost: { board: 4, stone: 3 } },
-  hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true }   // steht zu Spielbeginn, nicht im Baumenü
+  hq:         { name: 'Hauptlager',     size: 2, wall: '#d8b98a', roof: '#7a2e22', fixed: true, radius: 9, area: [70, 130, 255] }   // steht zu Spielbeginn, nicht im Baumenü
 };
 const START_STOCK = { board: 30, stone: 20, bread: 6, fish: 6, meat: 4, donkey: 2,
   axe: 3, saw: 2, shovel: 2, pick: 4, hammer: 2, scythe: 2, rod: 2, bow: 1, cleaver: 1, rollpin: 1, tongs: 2 };   // + Startwerkzeug   // Vorrat im Hauptlager zu Spielbeginn (Nahrung, bis es ab Abend 8 eigene gibt)
@@ -108,6 +114,10 @@ let buildings = [];                         // { id, type, x, y, stock, input, s
 // Ein gemeinsames Warenlager: Alle Lagerhäuser und das Hauptlager teilen sich diesen einen Bestand
 // (b.stock eines Lagers zeigt auf genau dieses Objekt). Abgeholt wird beim nächstgelegenen Lager.
 let storeStock = {};
+// Eigenes Land (Abend 13): 1 = gehört mir. Hauptlager und fertige Militärgebäude beanspruchen
+// das Land im Umkreis ihres Radius; nur dort darf gebaut und ein Weg angelegt werden.
+let land = new Uint8Array(MAP_W * MAP_H);
+let borderEdges = [];                         // Wegstücke der Grenzlinie (Paare von Punkten), zum Zeichnen
 let occupied = new Int32Array(MAP_W * MAP_H); // 0 = frei, sonst id des Gebäudes
 let nextId = 1;
 let tool = null;                            // gewählter Gebäudetyp, 'demolish' oder null

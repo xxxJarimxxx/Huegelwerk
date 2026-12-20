@@ -2,7 +2,7 @@
 // Macht das Spiel offline spielbar: Alle Dateien werden zwischengespeichert.
 // Mit Internet wird immer zuerst die neueste Version geholt (neue Abende kommen sofort an),
 // ohne Internet nimmt das Spiel die gespeicherte Kopie.
-const CACHE = 'huegelwerk-v3';
+const CACHE = 'huegelwerk-v4';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './fonts/alegreya-sans-500.woff2', './fonts/alegreya-sans-800.woff2',
@@ -16,6 +16,7 @@ const FILES = [
   "./js/gebaeude.js",
   "./js/gelaende-zeichnen.js",
   "./js/karte.js",
+  "./js/militaer.js",
   "./js/natur.js",
   "./js/objekte-zeichnen.js",
   "./js/speichern.js",

@@ -287,6 +287,7 @@ function drawProgressBar(b, X, Y, w) {
 // Wand, Dach und Tür eines Gebäudes
 function drawHouseBody(b, T, bx, by, w, h, roofH) {
   if (b.type === 'well') return drawWell(b, bx, by);
+  if (T.military && !sprites[b.type]) { drawMilitary(b, T, bx, by, w, h, roofH); return drawHouseExtras(b, T, bx, by, w, h, roofH, false); }
   const img = sprites[b.type];
   if (img && !(b.ghost && !b.ok)) {                                   // gemaltes Bild statt Kasten mit Dach
     ctx.drawImage(img, bx - w / 2, by - h - roofH + 3, w, h + roofH);

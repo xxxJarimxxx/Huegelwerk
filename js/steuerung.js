@@ -147,10 +147,12 @@ const GROUPS = [
   { key: 'mine',  name: 'Bergbau' },
   { key: 'food',  name: 'Nahrung' },
   { key: 'metal', name: 'Metall' },
-  { key: 'roads', name: 'Wege & Lager' }
+  { key: 'roads', name: 'Wege & Lager' },
+  { key: 'military', name: 'Militär' }
 ];
 const GROUP_OF = { woodcutter: 'wood', forester: 'wood', sawmill: 'wood', quarry: 'wood',
   mineCoal: 'mine', mineIron: 'mine', mineGold: 'mine', mineGranite: 'mine', storehouse: 'roads', donkeyfarm: 'roads',
+  barracks: 'military', watchtower: 'military', guardhouse: 'military', fortress: 'military', castle: 'military',
   farm: 'food', well: 'food', mill: 'food', bakery: 'food',
   fisher: 'food', hunter: 'food', pigfarm: 'food', butcher: 'food', brewery: 'food',
   smelter: 'metal', mint: 'metal', toolsmith: 'metal', weaponsmith: 'metal' };

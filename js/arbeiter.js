@@ -53,6 +53,7 @@ function walkTo(start, maxD, goal) {
 function workArea(b) {
   const R = BUILDING_TYPES[b.type].radius;
   if (!R) return null;
+  if (BUILDING_TYPES[b.type].military || b.type === 'hq') return b.site ? null : claimArea(b);   // Militär: sein Land
   const start = flagIdx(b), area = new Set([start]);
   walkTo(start, R, i => { area.add(i); return false; });
   for (const n of nbIdx(start)) if (occupied[n] === b.id) area.add(n);   // das eigene Haus gehört dazu (kein Loch)

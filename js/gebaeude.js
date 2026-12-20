@@ -16,6 +16,7 @@ const flagOf = (x, y) => nb(x, y, 5);
 function whyNot(x, y, size, oreType) {
   const pts = footprint(x, y, size), flag = flagOf(x, y);
   for (const [a, b] of [...pts, flag]) if (!inMap(a, b)) return 'Zu nah am Kartenrand';
+  for (const [a, b] of [...pts, flag]) if (!land[idx(a, b)]) return 'Das ist nicht dein Land – baue ein Militärgebäude, um die Grenze zu erweitern';
   for (const [a, b] of [...pts, flag]) if (occupied[idx(a, b)]) return 'Hier steht schon etwas';
   for (const [a, b] of pts) if (roadDeg[idx(a, b)]) return 'Hier verläuft ein Weg';
   for (const [a, b] of [...pts, flag]) if (tree[idx(a, b)] > 0) return 'Hier stehen Bäume im Weg';
@@ -51,6 +52,7 @@ function demolish(id) {
   if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
   buildings = buildings.filter(o => o.id !== id);
   for (let i = 0; i < occupied.length; i++) if (occupied[i] === id) occupied[i] = 0;
+  if (BUILDING_TYPES[b.type].military && !b.site) computeLand();   // die Grenze zieht sich zurück
   const fl = idx(...flagOf(b.x, b.y));
   for (let i = 0; i < flagOwner.length; i++) if (flagOwner[i] === id) flagOwner[i] = 0;  // Wege an der Flagge bleiben liegen
   // Waren auf dem Weg zu diesem Gebäude haben kein Ziel mehr
@@ -127,7 +129,16 @@ function finishBuilding(b, quiet) {
   b.site = null;
   b.staffed = !(b.type in WORKER_TOOL);                  // Lager brauchen keinen Arbeiter
   hireWorker(b);
-  if (!quiet) toast(BUILDING_TYPES[b.type].name + ' ist fertig gebaut', true);
+  const T = BUILDING_TYPES[b.type];
+  if (T.military) {                                     // Militärgebäude: die Grenze rückt nach außen
+    const before = land.reduce((a, v) => a + v, 0);
+    computeLand();
+    const gain = land.reduce((a, v) => a + v, 0) - before;
+    b.status = `hält die Grenze (Umkreis ${T.radius}) · Platz für ${T.soldiers} Soldaten, noch leer`;
+    if (!quiet) toast(`${T.name} ist fertig – ${gain > 0 ? `die Grenze rückt vor, ${gain} Felder neues Land` : 'hier war schon dein Land'}`, true);
+    return;
+  }
+  if (!quiet) toast(T.name + ' ist fertig gebaut', true);
 }
 // Zu Spielbeginn: das Hauptlager mit Startvorrat. Es kommt an eine Stelle, an der ringsum
 // (bis 6 Schritte) genug Bauplatz für die ersten Gebäude ist und in der Nähe (bis 10 Schritte)
