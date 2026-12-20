@@ -110,15 +110,46 @@ function finishBuilding(b, quiet) {
   hireWorker(b);
   if (!quiet) toast(BUILDING_TYPES[b.type].name + ' ist fertig gebaut', true);
 }
-// Zu Spielbeginn: das Hauptlager mit Startvorrat möglichst nahe der Kartenmitte
+// Zu Spielbeginn: das Hauptlager mit Startvorrat. Es kommt an eine Stelle, an der ringsum
+// (bis 6 Schritte) genug Bauplatz für die ersten Gebäude ist und in der Nähe (bis 10 Schritte)
+// Bäume für den Holzfäller stehen – unter diesen Stellen die, die der Kartenmitte am nächsten liegt.
+const HQ_NEED = { free: 60, medium: 30, trees: 15 };   // freie Bauplätze, davon mittelgroße, Bäume
+// Alle Punkte bis R Schritte um einen Punkt, als Verschiebung (getrennt für gerade/ungerade Reihen)
+function ringOffsets(R) {
+  return [0, 1].map(par => {
+    const cx = MAP_W >> 1, cy = (MAP_H >> 1) + par, c0 = idx(cx, cy), seen = new Set([c0]);
+    let q = [c0];
+    for (let d = 0; d < R; d++) { const nq = []; for (const c of q) for (const n of nbIdx(c)) if (!seen.has(n)) { seen.add(n); nq.push(n); } q = nq; }
+    return [...seen].map(i => { const [x, y] = P(i); return [x - cx, y - cy]; });
+  });
+}
+function hqRoom(x, y, near, wide) {
+  let free = 0, medium = 0, trees = 0;
+  for (const [dx, dy] of near[y & 1]) {
+    const a = x + dx, c = y + dy;
+    if (!inMap(a, c)) continue;
+    const i = idx(a, c);
+    if (spots[i] >= 1) free++;
+    if (spots[i] >= 2) medium++;
+  }
+  for (const [dx, dy] of wide[y & 1]) { const a = x + dx, c = y + dy; if (inMap(a, c) && tree[idx(a, c)] >= 1) trees++; }
+  return { free, medium, trees };
+}
 function placeHQ() {
-  const cx = MAP_W >> 1, cy = MAP_H >> 1;
-  let best = null, bestD = Infinity;
-  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+  const cx = MAP_W >> 1, cy = MAP_H >> 1, near = ringOffsets(6), wide = ringOffsets(10);
+  let best = null, bestD = Infinity, fallback = null, fallbackScore = -1;
+  for (let y = 8; y < MAP_H - 8; y++) for (let x = 8; x < MAP_W - 8; x++) {   // nicht direkt am Kartenrand
     if (spots[idx(x, y)] < 2) continue;
     const d = (x - cx) ** 2 + (y - cy) ** 2;
-    if (d < bestD) { bestD = d; best = [x, y]; }
+    if (d >= bestD) continue;
+    const r = hqRoom(x, y, near, wide);
+    if (r.free >= HQ_NEED.free && r.medium >= HQ_NEED.medium && r.trees >= HQ_NEED.trees) { bestD = d; best = [x, y]; }
+    else {                                                // falls keine Stelle alles erfüllt: die geräumigste
+      const s = Math.min(r.free / HQ_NEED.free, 1) + Math.min(r.medium / HQ_NEED.medium, 1) + Math.min(r.trees / HQ_NEED.trees, 1);
+      if (s > fallbackScore) { fallbackScore = s; fallback = [x, y]; }
+    }
   }
+  best = best || fallback;
   if (!best) return;
   const id = nextId++;
   storeStock = { ...START_STOCK };
