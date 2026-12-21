@@ -150,7 +150,7 @@ function generateMap(seedIn) {
   buildings = []; occupied.fill(0); flagOwner.fill(0);
   roadEdges = new Set(); roadDeg.fill(0); draft = null; preview = null;
   carriers = new Map(); sections = new Map(); userFlag.fill(0); goods = []; netVersion++; geoPreview = -1;
-  foes = []; foe = null; foeRoads = new Set(); foeRoad.fill(0); landOrder = 0;
+  realms[2] = null; ai = null; landOrder = 0;     // noch kein Gegner
   workers = []; reserved.clear(); crop.fill(0); cropGrowing.clear(); placeTrees(seed); placeRocks(seed);
   land.fill(1);                               // beim Suchen des Hauptlager-Platzes zählt noch die ganze Karte
   computeSpots();
@@ -158,6 +158,7 @@ function generateMap(seedIn) {
   computeLand();                              // erst nur dein Land, damit der Gegner weit weg davon startet
   placeFoeHQ();                                // der Computergegner (Abend 15)
   rocksNearHQ(seed);
+  withRealm(2, () => rocksNearHQ(seed + 7));    // auch beim Gegner liegen Felsen in der Nähe
   placeOres(seed); known.fill(0); placeAnimals(seed);
   computeLand();                              // jetzt gehört nur das Land ums Hauptlager mir (rechnet auch die Bauplätze neu)
 }

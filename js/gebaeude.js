@@ -13,13 +13,13 @@ function footprint(x, y, size) {
 }
 const flagOf = (x, y) => nb(x, y, 5);
 // Prüft, ob ein Gebäude der Größe hier stehen darf. Liefert '' (ja) oder den Grund (nein).
-function whyNot(x, y, size, oreType, owner = 1) {   // owner 2 = der Computergegner
+function whyNot(x, y, size, oreType, owner = ME) {   // owner: wessen Land (1 du, 2 Gegner)
   const pts = footprint(x, y, size), flag = flagOf(x, y);
   for (const [a, b] of [...pts, flag]) if (!inMap(a, b)) return 'Zu nah am Kartenrand';
   for (const [a, b] of [...pts, flag]) if (land[idx(a, b)] !== owner)
-    return land[idx(a, b)] === 2 ? `Das ist das Land von ${FOE.name}` : 'Das ist nicht dein Land – baue ein Militärgebäude, um die Grenze zu erweitern';
+    return land[idx(a, b)] && owner === 1 ? `Das ist das Land von ${FOE.name}` : 'Das ist nicht dein Land – baue ein Militärgebäude, um die Grenze zu erweitern';
   for (const [a, b] of [...pts, flag]) if (occupied[idx(a, b)]) return 'Hier steht schon etwas';
-  for (const [a, b] of pts) if (roadDeg[idx(a, b)] || foeRoad[idx(a, b)]) return 'Hier verläuft ein Weg';
+  for (const [a, b] of pts) if (roadDeg[idx(a, b)]) return 'Hier verläuft ein Weg';
   for (const [a, b] of [...pts, flag]) if (tree[idx(a, b)] > 0) return 'Hier stehen Bäume im Weg';
   for (const [a, b] of [...pts, flag]) if (rock[idx(a, b)] > 0) return 'Hier liegen Felsen im Weg';
   for (const [a, b] of [...pts, flag]) if (crop[idx(a, b)] > 0) return 'Hier ist ein Getreidefeld';
@@ -42,14 +42,14 @@ const whyNotType = (x, y, type) => whyNot(x, y, BUILDING_TYPES[type].size, BUILD
 function computeSpots() {
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
     let best = 0;
-    for (let sz = 1; sz <= 3; sz++) { if (whyNot(x, y, sz)) break; best = sz; }
+    for (let sz = 1; sz <= 3; sz++) { if (whyNot(x, y, sz, 0, 1)) break; best = sz; }   // die Anzeige gilt immer für dich
     spots[idx(x, y)] = best;
   }
 }
 // Gebäude abreißen: Punkte und Eingang werden wieder frei
 function demolish(id) {
   const b = buildings.find(b => b.id === id);
-  if (!b) { if (foes.some(f => f.id === id)) toast(`Das gehört ${FOE.name} – abreißen kannst du nur deine eigenen Gebäude`, false); return; }
+  if (!b) { if (realmBuildings(2).some(f => f.id === id)) toast(`Das gehört ${FOE.name} – abreißen kannst du nur deine eigenen Gebäude`, false); return; }
   if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
   buildings = buildings.filter(o => o.id !== id);
   for (let i = 0; i < occupied.length; i++) if (occupied[i] === id) occupied[i] = 0;
@@ -109,7 +109,7 @@ function onHouse(b, wx, wy) {
 // Welches Gebäude liegt an dieser Weltposition? Zuerst das gezeichnete Haus
 // (vorne liegende zuerst), sonst der Punkt darunter (Grundfläche oder Flagge).
 function buildingAt(wx, wy) {
-  const front = buildings.concat(foes).sort((a, b) => b.y - a.y || b.x - a.x);
+  const front = buildings.concat(realmBuildings(2)).sort((a, b) => b.y - a.y || b.x - a.x);
   for (const b of front) if (onHouse(b, wx, wy)) return b.id;
   const p = pickPoint(wx, wy);
   return p ? occupied[idx(p.x, p.y)] : 0;
@@ -120,7 +120,7 @@ function placeBuilding(x, y, type) {
   const id = nextId++;
   // Neue Gebäude beginnen als Baustelle: Material wird geliefert, dann baut der Bauarbeiter
   const site = T.cost ? { have: {}, progress: 0, builder: false } : null;
-  const b = { id, type, x, y, stock: type === 'storehouse' ? storeStock : {}, input: {}, timer: 0, busy: false, status: '', site };
+  const b = { id, type, x, y, owner: ME, stock: type === 'storehouse' ? storeStock : {}, input: {}, timer: 0, busy: false, status: '', site };
   buildings.push(b);
   for (const [a, c] of [...footprint(x, y, T.size), flagOf(x, y)]) occupied[idx(a, c)] = id;
   flagOwner[idx(...flagOf(x, y))] = id;
@@ -137,7 +137,7 @@ function finishBuilding(b, quiet) {
   hireWorker(b);
   const T = BUILDING_TYPES[b.type];
   if (T.military) {                                     // Militärgebäude: die Grenze rückt nach außen
-    const mine = () => land.reduce((a, v) => a + (v === 1), 0);
+    const mine = () => land.reduce((a, v) => a + (v === ME), 0);
     const before = mine();
     b.done = ++landOrder;                               // wer zuerst fertig ist, bekommt das Land
     computeLand();
@@ -175,6 +175,10 @@ function hqRoom(x, y, near, wide, sp = spots) {
   return { free, medium, trees };
 }
 function placeHQ() {
+  const spot = chooseHQSpot();
+  if (spot) putHQ(spot[0], spot[1]);
+}
+function chooseHQSpot() {
   const cx = MAP_W >> 1, cy = MAP_H >> 1, near = ringOffsets(6), wide = ringOffsets(10);
   let best = null, bestD = Infinity, fallback = null, fallbackScore = -1;
   for (let y = 8; y < MAP_H - 8; y++) for (let x = 8; x < MAP_W - 8; x++) {   // nicht direkt am Kartenrand
@@ -188,13 +192,15 @@ function placeHQ() {
       if (s > fallbackScore) { fallbackScore = s; fallback = [x, y]; }
     }
   }
-  best = best || fallback;
-  if (!best) return;
+  return best || fallback;
+}
+// Hauptlager des aktuellen Reiches mit Startvorrat, Startsoldaten und Bürgern aufstellen
+function putHQ(x, y) {
   const id = nextId++;
   storeStock = { ...START_STOCK }; storeSoldiers = START_SOLDIERS.slice();
   citizens = START_CITIZENS; citizenTimer = 0;                // Bürger zu Spielbeginn
-  buildings.push({ id, type: 'hq', x: best[0], y: best[1], stock: storeStock, input: {}, timer: 0, busy: false, status: '', site: null });
-  for (const [a, c] of [...footprint(best[0], best[1], 2), flagOf(best[0], best[1])]) occupied[idx(a, c)] = id;
-  flagOwner[idx(...flagOf(best[0], best[1]))] = id;
+  buildings.push({ id, type: 'hq', x, y, owner: ME, stock: storeStock, input: {}, timer: 0, busy: false, status: '', site: null });
+  for (const [a, c] of [...footprint(x, y, 2), flagOf(x, y)]) occupied[idx(a, c)] = id;
+  flagOwner[idx(...flagOf(x, y))] = id;
   computeSpots();
 }

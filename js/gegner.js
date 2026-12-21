@@ -1,42 +1,42 @@
 // Hügelwerk – gegner.js
-// Abend 15, Teil 1: ein Computergegner („Lilaland“).
-// Er hat ein eigenes Hauptlager weit weg von deinem, baut selbst Gebäude und Wege und schiebt
-// mit Militärgebäuden seine lila Grenze vor. Seine Wirtschaft ist vereinfacht: Er bekommt
-// Bretter und Steine in festen Abständen (mehr, je mehr Holzfäller, Sägewerke und Steinbrüche er hat),
-// und seine Baustellen wachsen ohne Träger von selbst. Angreifen und Erobern kommt in Teil 2.
-// Seine Gebäude stehen in einer eigenen Liste (foes), damit deine Wirtschaft sie nicht anfasst.
+// Abend 15: der Computergegner „Lilaland“ – eine selbstständige KI mit denselben Regeln wie du.
+// Lilaland hat ein eigenes Reich (siehe reiche.js): Hauptlager mit demselben Startvorrat, eigene
+// Bürger, Träger, Wege, Waren und Arbeiter. Alles läuft durch dieselbe Spiellogik wie bei dir:
+// Baustoffe werden über die Wege getragen, Bauarbeiter bauen, Holzfäller fällen, Bergleute brauchen
+// Essen, Werkzeuge kommen aus der Schmiede, Soldaten aus der Rüstkammer.
+// Der „Kopf“ der KI (dieser Teil) macht nur, was du auch machen kannst: Gebäude setzen, Wege bauen,
+// Flaggen auf lange Wege setzen, Geologen schicken und erschöpfte Bergwerke abreißen.
 
-const FOE = {
-  name: 'Lilaland', color: '#a04fe0', dark: '#3d1660',
-  firstThink: 45,           // so viele Sekunden nach Spielbeginn fängt er an zu bauen
-  think: 8,                 // alle so viele Sekunden überlegt er, was er baut
-  income: 20,               // alle so viele Sekunden bekommt er Bretter und Steine
-  perUnit: 5,               // Bauzeit je Baustoff (Sekunden)
-  sites: 1,                 // so viele Baustellen gleichzeitig
-  recruit: 75, train: 100,  // neuer Rekrut / ein Soldat steigt einen Rang auf (Sekunden)
-  milGap: 45,               // nach dem Dorf: höchstens alle so viele Sekunden ein neues Militärgebäude
-  maxBuildings: 60, maxStock: 40, minGain: 12,
-  startStock: { board: 20, stone: 15 }, startSoldiers: [4, 0, 0, 0, 0]
+const FOE = { name: 'Lilaland', color: '#a04fe0', dark: '#3d1660' };
+const AI = {
+  firstThink: 12,           // so viele Sekunden nach Spielbeginn fängt Lilaland an
+  think: 4,                 // alle so viele Sekunden überlegt die KI, was sie als Nächstes tut
+  maxRoad: 22,              // längster Weg, den sie für ein neues Gebäude baut
+  geoGap: 90, geoMax: 4,    // Geologen: Abstand in Sekunden, höchstens so viele
 };
-// Bauplan: erst ein kleines Dorf, dazwischen Militär. Danach nur noch Militär, solange es freies Land gibt.
-const FOE_PLAN = ['woodcutter', 'quarry', 'sawmill', 'barracks', 'woodcutter', 'farm', 'watchtower', 'well', 'mill',
-  'bakery', 'guardhouse', 'hunter', 'brewery', 'watchtower', 'armory', 'storehouse', 'pigfarm', 'butcher', 'fortress'];
-const FOE_MIL = ['watchtower', 'barracks', 'guardhouse', 'watchtower', 'fortress'];
+// Was Lilaland nach und nach haben will: [Gebäudeart, Anzahl] ('mil' = Militärgebäude, 'geo' = Geologe).
+// Die KI arbeitet die Liste von oben ab; was gerade nicht geht (kein Platz, kein Erz), überspringt sie.
+const AI_GOALS = [
+  ['woodcutter', 1], ['quarry', 1], ['sawmill', 1], ['woodcutter', 2], ['forester', 1],
+  ['mil', 1], ['fisher', 1], ['hunter', 1], ['mil', 2],
+  ['farm', 1], ['well', 1], ['mill', 1], ['bakery', 1], ['mil', 3],
+  ['geo', 1], ['quarry', 2], ['woodcutter', 3], ['forester', 2], ['mil', 4],
+  ['mineCoal', 1], ['mineIron', 1], ['smelter', 1], ['toolsmith', 1], ['mil', 5],
+  ['pigfarm', 1], ['butcher', 1], ['brewery', 1], ['farm', 2], ['well', 2], ['mil', 6],
+  ['weaponsmith', 1], ['armory', 1], ['mil', 7], ['storehouse', 1], ['donkeyfarm', 1], ['geo', 2],
+  ['mineCoal', 2], ['mineGranite', 1], ['sawmill', 2], ['woodcutter', 4], ['mil', 9], ['fisher', 2], ['hunter', 2],
+  ['mineGold', 1], ['mint', 1], ['farm', 3], ['mineIron', 2], ['mil', 12], ['storehouse', 2], ['geo', 4], ['mil', 99]
+];
 
-let foes = [];                          // Gebäude des Gegners (wie buildings, aber owner: 2)
-let foe = null;                         // sein Vorrat, seine Soldaten und Zeitgeber
-let foeRoads = new Set();               // seine Wegstücke (edgeKey)
-const foeRoad = new Uint8Array(N);      // 1 = auf diesem Punkt liegt ein Weg des Gegners
-let foeBorderEdges = [];
+let ai = null;                          // Zustand der KI: { timer, geoTimer, geoSent }
+let foeBorderEdges = [];                // lila Grenzlinie (rechnet militaer.js aus)
 let landOrder = 0;                      // Reihenfolge, in der Gebäude Land beansprucht haben
 let foeHello = '';                      // Begrüßung für eine neue Karte (wo wohnt der Gegner?)
-
-const foeFlags = () => new Set(foes.map(b => idx(...flagOf(b.x, b.y))));
 
 // ---------- Startplatz ----------
 // Weit weg von deinem Hauptlager (etwa 40 Schritte), auf demselben Festland, mit genug Platz ringsum.
 function placeFoeHQ() {
-  const hq = buildings.find(b => b.type === 'hq');
+  const hq = realmBuildings(1).find(b => b.type === 'hq');
   if (!hq) return;
   const reach = new Uint8Array(N), start = idx(...flagOf(hq.x, hq.y));
   let q = [start]; reach[start] = 1;
@@ -59,173 +59,307 @@ function placeFoeHQ() {
     if (d < 34) continue;
     const r = hqRoom(x, y, near, wide, sp);
     const fit = Math.min(r.free / HQ_NEED.free, 1) + Math.min(r.medium / HQ_NEED.medium, 1) + Math.min(r.trees / HQ_NEED.trees, 1);
-    const s = fit * 100 - Math.abs(d - 42);                         // genug Platz zählt am meisten, dann etwa 42 Schritte Abstand
+    if (fit * 100 + 100 - Math.abs(d - 42) <= bestS) continue;    // kann nicht mehr gewinnen (spart Rechenzeit)
+    const roomFar = Math.min(countAround(x, y, 16, j => sp[j] >= 1) / 300, 1);   // Platz zum Wachsen in der weiteren Umgebung
+    const s = fit * 100 + roomFar * 100 - Math.abs(d - 42);         // genug Platz zählt am meisten, dann etwa 42 Schritte Abstand
     if (s > bestS) { bestS = s; best = [x, y]; }
   }
   if (!best) { foeHello = ''; return; }
-  const id = nextId++;
-  foes.push({ id, type: 'hq', x: best[0], y: best[1], owner: 2, site: null, done: 0, soldiers: [] });
-  for (const [a, c] of [...footprint(best[0], best[1], 2), flagOf(best[0], best[1])]) occupied[idx(a, c)] = id;
-  foe = { stock: { ...FOE.startStock }, soldiers: FOE.startSoldiers.slice(), think: FOE.firstThink, income: FOE.income,
-    recruit: FOE.recruit, train: FOE.train, plan: 0, mil: 0 };
+  realms[2] = newRealm();
+  withRealm(2, () => putHQ(best[0], best[1]));                      // gleicher Startvorrat wie bei dir
+  ai = { timer: AI.firstThink, geoTimer: 0, geoSent: 0, milFail: 0 };
   const dx = best[0] - hq.x, dy = best[1] - hq.y;
   const dir = Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx > 0 ? 'Osten' : 'Westen') : Math.abs(dy) > Math.abs(dx) * 1.5 ? (dy > 0 ? 'Süden' : 'Norden')
     : (dy > 0 ? 'Süd' : 'Nord') + (dx > 0 ? 'osten' : 'westen');
-  foeHello = `Im ${dir} wohnt ein Nachbar: ${FOE.name}. Er baut auch und schiebt seine lila Grenze vor – sei schneller!`;
+  foeHello = `Im ${dir} wohnt ein Nachbar: ${FOE.name}. Er fängt genau wie du an – mit Trägern, Wegen und Lager. Wer baut schneller?`;
 }
 
-// ---------- Wege des Gegners ----------
-// Kürzester Weg von seiner neuen Flagge zu seinem Wegenetz (nur über sein Land)
-function foeRoadPath(from) {
-  const flags = foeFlags(), isNet = n => n !== from && (foeRoad[n] || flags.has(n));
-  if (foeRoad[from]) return [];
+// ---------- Hilfen ----------
+const OFFS = {};
+function countAround(x, y, R, pred) {
+  const o = (OFFS[R] || (OFFS[R] = ringOffsets(R)))[y & 1];
+  let n = 0;
+  for (const [dx, dy] of o) { const a = x + dx, c = y + dy; if (inMap(a, c) && pred(idx(a, c))) n++; }
+  return n;
+}
+const dist2 = (x, y, b) => Math.hypot(x - b.x, (y - b.y) * 0.87);
+const nearestOf = (x, y, list) => list.reduce((m, b) => Math.min(m, dist2(x, y, b)), Infinity);
+// Wie viele Gebäude dieser Art hat das Reich (Baustellen mitgezählt)?
+const aiCount = type => type === 'mil' ? buildings.filter(b => BUILDING_TYPES[b.type].military).length : buildings.filter(b => b.type === type).length;
+// Was die Baustellen noch brauchen (das ist im Lager schon „verplant“)
+function aiReserved() {
+  const need = {};
+  for (const b of buildings) if (b.site) { const T = BUILDING_TYPES[b.type]; for (const k in T.cost) need[k] = (need[k] || 0) + Math.max(0, T.cost[k] - (b.site.have[k] || 0)); }
+  return need;
+}
+function aiAfford(type) {
+  const T = BUILDING_TYPES[type], res = aiReserved();
+  return Object.keys(T.cost || {}).every(k => (storeStock[k] || 0) - (res[k] || 0) >= T.cost[k]);
+}
+
+// ---------- Wege ----------
+// Kürzester erlaubter Weg von Punkt 'from' zum nächsten eigenen Wegpunkt oder Eingang (wie beim Wegebau von Hand)
+function aiRoute(from) {
+  if (roadDeg[from]) return [];
   const prev = new Map([[from, -1]]);
-  let queue = [from], steps = 0;
-  while (queue.length && steps < 6000) {
-    const next = [];
-    for (const cur of queue) for (const n of nbIdx(cur)) {
-      steps++;
-      if (prev.has(n) || land[n] !== 2 || !walkable(n) || Math.abs(heights[cur] - heights[n]) > MAX_ROAD_SLOPE) continue;
-      if (isNet(n)) { const path = [n]; for (let c = cur; c !== -1; c = prev.get(c)) path.push(c); return path; }
-      if (occupied[n] || tree[n] > 0 || rock[n] > 0 || crop[n] > 0 || roadDeg[n]) continue;
-      prev.set(n, cur); next.push(n);
+  let q = [from];
+  for (let d = 0; d < AI.maxRoad && q.length; d++) {
+    const nq = [];
+    for (const cur of q) for (const n of nbIdx(cur)) {
+      if (prev.has(n) || stepProblem(cur, n)) continue;
+      prev.set(n, cur);
+      if (isNode(n)) { const path = []; for (let c = n; c !== -1; c = prev.get(c)) path.push(c); return path.reverse(); }
+      nq.push(n);
     }
-    queue = next;
+    q = nq;
   }
   return null;
 }
+// Weg für einen Bauplatz prüfen, als stünde das Gebäude schon da (der Weg darf nicht durchs Haus führen)
+function routeFor(x, y, size) {
+  const pts = footprint(x, y, size).map(([a, b]) => idx(a, b)), old = pts.map(i => occupied[i]);
+  for (const i of pts) occupied[i] = -1;
+  const r = aiRoute(idx(...flagOf(x, y)));
+  pts.forEach((i, k) => occupied[i] = old[k]);
+  return r;
+}
+// Weg bauen und auf langen Wegen alle drei Felder eine Flagge setzen (mehr Träger, aber jeder Träger ist ein Bürger)
+function aiBuildRoad(path) {
+  if (!path || path.length < 2) return;
+  const d = draft, p = preview;                                  // falls du gerade selbst einen Weg zeichnest
+  draft = path; commitRoad(); draft = d; preview = p;
+  if (path.length >= 6) for (let k = 3; k < path.length - 2; k += 3) if (!isStop(path[k])) placeFlag(path[k]);
+}
 
-// ---------- Bauen ----------
-const foeCount = type => foes.filter(b => b.type === type && !b.site).length;
-function foeAfford(T) { return Object.keys(T.cost).every(k => (foe.stock[k] || 0) >= T.cost[k]); }
-// Punkte seines Landes, höchstens 'maxIn' Schritte von seiner Grenze entfernt (für Militärgebäude)
-function foeNearBorder(maxIn) {
+// ---------- Bauplatz wählen ----------
+// Bewertung je Gebäudeart (kleiner = besser); null = dieser Platz taugt nicht
+function aiScore(type, x, y, stores) {
+  const d = nearestOf(x, y, stores);
+  switch (type) {
+    case 'woodcutter': { const t = countAround(x, y, 6, i => tree[i] >= 0.5); return t < 6 ? null : d - t * 1.5; }
+    case 'forester': {
+      const w = buildings.filter(b => b.type === 'woodcutter' && !b.clear);   // nicht neben Rodungs-Holzfällern pflanzen
+      if (!w.length) return null;
+      return nearestOf(x, y, w) * 2 - countAround(x, y, 4, i => sowable(i)) * 0.2;
+    }
+    case 'quarry': { const r = countAround(x, y, 6, i => rock[i] > 0); return r < 2 ? null : d - r * 3; }
+    case 'fisher': { const s = countAround(x, y, 5, isShore); return s < 3 ? null : d - s; }
+    case 'hunter': { const f = countAround(x, y, 8, i => tree[i] >= 1); return f < 10 ? null : d - f * 0.4; }
+    case 'farm': { const f = countAround(x, y, 3, i => sowable(i)); return f < 8 ? null : d - f * 1.5; }
+    case 'storehouse': return d < 7 ? null : -d;
+    default: return d;
+  }
+}
+function aiSpot(type) {
+  const T = BUILDING_TYPES[type], stores = buildings.filter(isStore);
+  const cands = [];
+  if (T.military) {
+    const wantMountain = !aiHasMountain();
+    for (const maxIn of [3, 7, 12]) {                              // erst nah an der Grenze, sonst weiter innen (z. B. hinter Sumpf)
+      for (const i of aiNearBorder(maxIn)) {
+        const [x, y] = P(i);
+        if (whyNot(x, y, T.size, 0)) continue;
+        let gain = 0;
+        for (const n of ringAround(i, T.radius)) if (!land[n]) gain += 1 + (wantMountain && mineGround(n) ? 2 : 0) + (tree[n] >= 1 ? 0.3 : 0);
+        if (gain >= 8) cands.push({ x, y, s: -gain + nearestOf(x, y, stores) * 0.3 });
+      }
+      if (cands.length) break;
+    }
+  } else {
+    for (let i = 0; i < N; i++) {
+      if (land[i] !== ME) continue;
+      const [x, y] = P(i);
+      if (whyNot(x, y, T.size, T.ore)) continue;
+      const s = aiScore(type, x, y, stores);
+      if (s !== null) cands.push({ x, y, s });
+    }
+  }
+  cands.sort((a, b) => a.s - b.s);
+  let best = null;
+  let found = 0;
+  for (const c of cands.slice(0, 40)) {                           // die besten Plätze: der mit dem kürzesten Weg gewinnt
+    const r = routeFor(c.x, c.y, T.size);
+    if (!r) continue;                                              // dorthin führt kein Weg (z. B. hinter Wasser)
+    const s = c.s + r.length * 0.8;
+    if (!best || s < best.s) best = { ...c, s, route: r };
+    if (++found >= 6) break;
+  }
+  return best;
+}
+// Eigene Punkte, höchstens 'maxIn' Schritte von der eigenen Grenze entfernt
+function aiNearBorder(maxIn) {
   const dist = new Int16Array(N).fill(-1);
   let q = [];
-  for (let i = 0; i < N; i++) if (land[i] === 2 && nbIdx(i).some(n => land[n] !== 2)) { dist[i] = 0; q.push(i); }
+  for (let i = 0; i < N; i++) if (land[i] === ME && nbIdx(i).some(n => land[n] !== ME)) { dist[i] = 0; q.push(i); }
   const out = q.slice();
   for (let d = 1; d <= maxIn; d++) {
     const nq = [];
-    for (const c of q) for (const n of nbIdx(c)) if (land[n] === 2 && dist[n] < 0) { dist[n] = d; nq.push(n); out.push(n); }
+    for (const c of q) for (const n of nbIdx(c)) if (land[n] === ME && dist[n] < 0) { dist[n] = d; nq.push(n); out.push(n); }
     q = nq;
   }
   return out;
 }
-// Wohin mit dem neuen Gebäude? Liefert [x, y, Weg] oder null
-function foeSpot(type) {
-  const T = BUILDING_TYPES[type], hq = foes[0];
-  let cands = [];
-  if (T.military) {
-    const pts = foeNearBorder(3);
-    for (let k = pts.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [pts[k], pts[j]] = [pts[j], pts[k]]; }
-    for (const i of pts.slice(0, 80)) {
-      const [x, y] = P(i);
-      if (whyNot(x, y, T.size, 0, 2)) continue;
-      let gain = 0;
-      for (const n of ringAround(i, T.radius)) if (!land[n]) gain++;
-      if (gain >= FOE.minGain) cands.push({ x, y, s: -gain });
-    }
-  } else {
-    for (let i = 0; i < N; i++) {
-      if (land[i] !== 2) continue;
-      const [x, y] = P(i);
-      if (whyNot(x, y, T.size, 0, 2)) continue;
-      cands.push({ x, y, s: Math.hypot(x - hq.x, (y - hq.y) * 0.87) + Math.random() * 3 });   // nah am Hauptlager
-    }
+function aiHasMountain() { for (let i = 0; i < N; i++) if (land[i] === ME && mineGround(i)) return true; return false; }
+function aiMilType() {
+  const n = aiCount('mil');
+  if (n >= 6 && aiAfford('fortress') && (storeStock.stone || 0) >= 12) return 'fortress';
+  if (n >= 3 && aiAfford('guardhouse') && (storeStock.stone || 0) >= 8) return 'guardhouse';
+  if (aiAfford('watchtower') && (storeStock.stone || 0) >= 5) return 'watchtower';
+  return 'barracks';
+}
+// Kein Platz für ein Militärgebäude erreichbar? Dann einen Holzfäller an den Waldrand der Grenze setzen,
+// der den Wald lichtet – so entsteht Platz für Wege und neue Bauplätze.
+function aiClearing() {
+  if (buildings.some(b => b.clear && b.site)) return false;
+  if (buildings.filter(b => b.clear).length >= 3) return false;
+  const near = new Set(aiNearBorder(2)), cands = [];
+  for (const i of aiNearBorder(7)) {
+    const [x, y] = P(i);
+    if (whyNot(x, y, 1, 0)) continue;
+    const t = countAround(x, y, 6, j => tree[j] >= 0.5 && (near.has(j) || !land[j]));
+    if (t >= 4) cands.push({ x, y, s: -t });
+  }
+  cands.sort((a, b) => a.s - b.s);
+  for (const c of cands.slice(0, 20)) {
+    const r = routeFor(c.x, c.y, 1);
+    if (!r) continue;
+    const n = buildings.length;
+    placeBuilding(c.x, c.y, 'woodcutter');
+    if (buildings.length === n) continue;
+    buildings[n].clear = true;
+    aiBuildRoad(routeFor(c.x, c.y, 1) || r);
+    return true;
+  }
+  return false;
+}
+function aiBuild(type) {
+  const spot = aiSpot(type);
+  if (!spot) return false;
+  const n = buildings.length;
+  placeBuilding(spot.x, spot.y, type);
+  if (buildings.length === n) return false;
+  aiBuildRoad(routeFor(spot.x, spot.y, BUILDING_TYPES[type].size) || spot.route);
+  if (!roadDeg[idx(...flagOf(spot.x, spot.y))]) { demolish(buildings[n].id); return false; }   // doch kein Anschluss
+  return true;
+}
+
+// ---------- Geologe ----------
+// Baut einen Weg bis an den Fuß eines noch unerforschten Berges und schickt dort einen Geologen hin
+function aiGeologist() {
+  const stores = buildings.filter(isStore);
+  const cands = [];
+  for (let i = 0; i < N; i++) {
+    if (land[i] !== ME || !walkable(i) || occupied[i] || tree[i] > 0 || rock[i] > 0 || crop[i] > 0 || mineGround(i)) continue;
+    const [x, y] = P(i);
+    const m = countAround(x, y, 3, j => mineGround(j) && !known[j]);
+    if (m >= 4) cands.push({ i, s: nearestOf(x, y, stores) - m });
   }
   cands.sort((a, b) => a.s - b.s);
   for (const c of cands.slice(0, 6)) {
-    const path = foeRoadPath(idx(...flagOf(c.x, c.y)));
-    if (path) return [c.x, c.y, path];
+    const r = roadDeg[c.i] ? [] : aiRoute(c.i);
+    if (!r) continue;
+    if (r.length) aiBuildRoad(r.slice().reverse());                // Weg endet am Berg mit einer Flagge
+    if (!isStop(c.i)) continue;
+    const before = workers.length;
+    sendGeologist(c.i);
+    if (workers.length > before) { ai.geoSent++; return true; }
   }
-  return null;
-}
-function foePlace(type) {
-  const T = BUILDING_TYPES[type], spot = foeSpot(type);
-  if (!spot) return false;
-  const [x, y, path] = spot, id = nextId++;
-  for (const k in T.cost) foe.stock[k] -= T.cost[k];
-  foes.push({ id, type, x, y, owner: 2, site: { have: { ...T.cost }, progress: 0.01, builder: true }, busy: false });
-  for (const [a, c] of [...footprint(x, y, T.size), flagOf(x, y)]) occupied[idx(a, c)] = id;
-  for (let k = 0; k + 1 < path.length; k++) foeRoads.add(edgeKey(path[k], path[k + 1]));
-  for (const p of path) foeRoad[p] = 1;
-  computeSpots();
-  return true;
-}
-// Was baut er als Nächstes?
-function foeNextType() {
-  if (foe.plan < FOE_PLAN.length) return FOE_PLAN[foe.plan];
-  return FOE_MIL[foe.mil % FOE_MIL.length];
-}
-function foeThink() {
-  if (foes.length >= FOE.maxBuildings) return;
-  if (foes.filter(b => b.site).length >= FOE.sites) return;
-  const type = foeNextType(), T = BUILDING_TYPES[type];
-  if (!foeAfford(T)) return;                                       // spart noch
-  if (foe.plan >= FOE_PLAN.length && foe.gap > 0) return;           // lässt dir etwas Zeit
-  const ok = foePlace(type);
-  if (foe.plan < FOE_PLAN.length) foe.plan++;                     // klappt es nicht, lässt er dieses Gebäude aus
-  else { foe.mil++; foe.gap = FOE.milGap; }
-}
-function foeFinish(b) {
-  b.site = null; b.done = ++landOrder;
-  const T = BUILDING_TYPES[b.type];
-  if (T.military) { b.soldiers = []; foeMan(b); computeLand(); }
-  else b.busy = true;                                               // raucht, wenn es einen Schornstein hat
-}
-// Ein Soldat aus seinem Vorrat zieht in ein Militärgebäude mit freiem Platz
-function foeMan(b) {
-  if (b.soldiers.length >= BUILDING_TYPES[b.type].soldiers) return false;
-  for (let r = RANKS.length - 1; r >= 0; r--) if (foe.soldiers[r] > 0) { foe.soldiers[r]--; b.soldiers.push(r); return true; }
   return false;
 }
 
-// ---------- Spieltakt ----------
-function updateFoe(dt) {
-  if (!foe || !foes.length) return;
-  for (const b of foes) if (b.site) {
-    const units = Object.values(BUILDING_TYPES[b.type].cost).reduce((a, n) => a + n, 0);
-    b.site.progress += dt / (units * FOE.perUnit);
-    if (b.site.progress >= 1) foeFinish(b);
+// ---------- Stau ----------
+// Wo die meisten Waren warten, baut die KI einen zusätzlichen Weg zu einer Flagge, die näher am
+// Hauptlager liegt – eine Umgehung. Die Waren verteilen sich dann selbst auf beide Wege.
+function aiRelieveJam() {
+  const hq = buildings.find(b => b.type === 'hq');
+  if (!hq) return false;
+  const cnt = new Map();
+  for (const g of goods) if (g.node !== null) cnt.set(g.node, (cnt.get(g.node) || 0) + 1);
+  const spots = [...cnt].filter(([, n]) => n >= 10).sort((a, b) => b[1] - a[1]);
+  const dist = distTo(flagIdx(hq));
+  for (const [node] of spots.slice(0, 3)) {
+    const d0 = dist.get(node);
+    if (d0 === undefined) continue;
+    const prev = new Map([[node, -1]]);
+    let q = [node], best = null;
+    for (let step = 1; step <= 10 && q.length && !best; step++) {
+      const nq = [];
+      for (const cur of q) for (const n of nbIdx(cur)) {
+        if (prev.has(n) || stepProblem(cur, n)) continue;
+        prev.set(n, cur);
+        if (isNode(n)) {
+          const dn = dist.get(n);
+          if (dn !== undefined && dn < d0 && dn + step <= d0 + 3) { best = n; break; }   // näher am Hauptlager, kaum Umweg
+          continue;
+        }
+        nq.push(n);
+      }
+      q = nq;
+    }
+    if (!best) continue;
+    const path = []; for (let c = best; c !== -1; c = prev.get(c)) path.push(c);
+    aiBuildRoad(path.reverse());
+    return true;
   }
-  foe.income -= dt;
-  if (foe.income <= 0) {                                            // Einkommen: Grundbetrag + je Werkstatt
-    foe.income = FOE.income;
-    const wood = foeCount('sawmill') ? Math.min(foeCount('woodcutter'), 2) : 0;
-    foe.stock.board = Math.min(FOE.maxStock, (foe.stock.board || 0) + 1 + wood);
-    foe.stock.stone = Math.min(FOE.maxStock, (foe.stock.stone || 0) + 1 + Math.min(foeCount('quarry'), 1));
+  return false;
+}
+
+// ---------- Nachdenken ----------
+function aiThink() {
+  ai.jamTimer = (ai.jamTimer || 0) - AI.think;
+  if (ai.jamTimer <= 0 && aiRelieveJam()) { ai.jamTimer = 30; return; }
+  // Hauptstraße wartet auf einen Esel, aber es gibt keine Eselzucht: die kommt jetzt zuerst
+  if ([...carriers.values()].some(c => c.main && !c.donkey) && !(storeStock.donkey > 0) && !aiCount('donkeyfarm') &&
+      aiAfford('donkeyfarm') && citizens >= 2 && aiBuild('donkeyfarm')) return;
+  // Erschöpfte Bergwerke abreißen (der Bergmann bringt die Spitzhacke zurück)
+  for (const b of buildings) if (BUILDING_TYPES[b.type].ore && !b.site && !oreAmt[idx(b.x, b.y)]) { demolish(b.id); break; }
+  // Steinbrüche ohne Felsen in der Nähe abreißen (der Steinmetz bringt die Spitzhacke zurück)
+  for (const b of buildings) if (b.type === 'quarry' && !b.site && !countAround(b.x, b.y, 8, i => rock[i] > 0)) { demolish(b.id); break; }
+  const sites = buildings.filter(b => b.site).length;
+  // Bürger werden knapp (Platz für Einwohner fast voll): zuerst ein Lagerhaus, das schafft Platz für 25 mehr
+  const room = popLimit() - population();
+  if (room + citizens < 12 && !buildings.some(b => b.type === 'storehouse' && b.site)) {
+    if (aiAfford('storehouse') && aiBuild('storehouse')) return;
+    if (citizens < 3) return;                                       // die letzten Bürger für den Bauarbeiter aufheben
   }
-  foe.recruit -= dt;
-  if (foe.recruit <= 0) {                                           // mit Rüstkammer kommen Rekruten doppelt so schnell
-    foe.recruit = FOE.recruit / (foeCount('armory') ? 2 : 1);
-    if (foeSoldierTotal() < 4 + foes.reduce((a, b) => a + (isMilitary(b) ? BUILDING_TYPES[b.type].soldiers : 0), 0)) foe.soldiers[0]++;
-  }
-  foe.train -= dt;
-  if (foe.train <= 0) {                                             // ein Soldat steigt auf (nur mit Bäckerei und Brauerei)
-    foe.train = FOE.train;
-    const list = !foeCount('bakery') || !foeCount('brewery') ? [] : foes.filter(b => b.soldiers && b.soldiers.some(r => r < RANKS.length - 1));
-    if (list.length) { const b = list[Math.floor(Math.random() * list.length)], k = b.soldiers.findIndex(r => r < RANKS.length - 1); b.soldiers[k]++; }
-  }
-  foe.think -= dt; foe.gap = (foe.gap || 0) - dt;
-  if (foe.think <= 0) {
-    foe.think = FOE.think;
-    for (const b of foes) if (isMilitary(b) && !b.site && foeMan(b)) break;   // freie Plätze nach und nach besetzen
-    foeThink();
+  if (sites >= (buildings.length < 12 ? 2 : 3)) return;            // erst die Baustellen fertig werden lassen
+  if (citizens < 2) return;                                         // niemand frei, der bauen oder arbeiten könnte
+  // Engpässe wie ein Mensch beheben: wenig Steine → noch ein Steinbruch, wenig Holz → noch ein Holzfäller
+  if ((storeStock.stone || 0) < 8 && aiCount('quarry') < 4 && aiAfford('quarry') && aiBuild('quarry')) return;
+  if ((storeStock.board || 0) < 8 && !(storeStock.log > 0) && aiCount('woodcutter') < 6 && aiAfford('woodcutter') && aiBuild('woodcutter')) return;
+  for (const [goal, want] of AI_GOALS) {
+    if (goal === 'geo') {
+      if (ai.geoSent >= Math.min(want, AI.geoMax) || ai.geoTimer > 0) continue;
+      if (aiGeologist()) { ai.geoTimer = AI.geoGap; return; }
+      continue;
+    }
+    if (aiCount(goal) >= want) continue;
+    const type = goal === 'mil' ? aiMilType() : goal;
+    const T = BUILDING_TYPES[type];
+    if (!aiAfford(type)) {
+      if (goal === 'mil' || (T.cost.board || 0) <= 3) return;       // dafür spart sie
+      continue;
+    }
+    if (aiBuild(type)) { if (goal === 'mil') ai.milFail = 0; return; }
+    if (goal === 'mil' && ++ai.milFail >= 3 && aiAfford('woodcutter') && aiClearing()) { ai.milFail = 0; return; }
+    // kein Platz gefunden: weiter zum nächsten Ziel
   }
 }
-const foeSoldierTotal = () => foe.soldiers.reduce((a, n) => a + n, 0) + foes.reduce((a, b) => a + (b.soldiers ? b.soldiers.length : 0), 0);
+function updateAI(dt) {
+  if (!ai) return;
+  ai.milFail = ai.milFail || 0;
+  ai.geoTimer -= dt;
+  ai.timer -= dt;
+  if (ai.timer > 0) return;
+  ai.timer = AI.think;
+  aiThink();
+}
 
 // ---------- Anzeige ----------
-function foeInfo(b) {
-  const T = BUILDING_TYPES[b.type];
-  if (b.site) return `${FOE.name} baut hier: ${T.name} (${Math.round(b.site.progress * 100)} %)`;
-  if (isMilitary(b)) return `${T.name} von ${FOE.name} · ${b.soldiers.length} von ${T.soldiers} Soldaten` +
-    (b.soldiers.length ? ` (bester Rang: ${RANKS[Math.max(...b.soldiers)].name})` : '') + ' · Erobern kannst du ab Teil 2';
-  return `${T.name} von ${FOE.name}`;
-}
 function foeSummaryHTML() {
-  if (!foe) return '';
+  if (!realms[2]) return '';
   const mine = land.reduce((a, v) => a + (v === 1), 0), his = land.reduce((a, v) => a + (v === 2), 0);
-  return `<p class="stock-note"><b style="color:${FOE.color}">${FOE.name}</b>: ${foes.length} Gebäude, ${foeSoldierTotal()} Soldaten · ` +
+  const r = withRealm(2, () => ({ n: buildings.length, s: soldierTotal(), c: [...carriers.values()].filter(c => !c.vacant).length }));
+  return `<p class="stock-note"><b style="color:${FOE.color}">${FOE.name}</b>: ${r.n} Gebäude, ${r.c} Träger, ${r.s} Soldaten · ` +
     `Land: du ${mine}, ${FOE.name} ${his} Felder</p>`;
 }

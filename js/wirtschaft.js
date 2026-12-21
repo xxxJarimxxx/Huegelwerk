@@ -245,7 +245,18 @@ function updateMine(b, T, dt) {
 }
 
 // ---------- Spieltakt der Wirtschaft ----------
+// Ein Spieltakt: erst die Welt (Tiere, Felder, Bäume), dann deine Wirtschaft, dann die des Gegners
+// mit genau denselben Regeln (seine Träger laufen hier mit; deine bewegt die Spielschleife).
 function updateEconomy(dt) {
+  updateWorld(dt);
+  realmEconomy(dt);
+  if (realms[2] && realms[2].buildings.length) withRealm(2, () => {
+    for (const c of carriers.values()) { updateCarrier(c, dt); if (c.donkey) updateCarrier(c.donkey, dt); }
+    realmEconomy(dt);
+    updateAI(dt);                                                 // der Computergegner entscheidet, was er baut
+  });
+}
+function updateWorld(dt) {
   updateAnimals(dt);
   for (const i of cropGrowing) {                               // Getreide wächst
     crop[i] = Math.min(1, crop[i] + dt / CROP_GROW_TIME);
@@ -255,12 +266,14 @@ function updateEconomy(dt) {
     tree[i] = Math.min(1, tree[i] + dt / TREE_GROW_TIME);
     if (tree[i] >= 1) growing.delete(i);
   }
+}
+// Wirtschaft des aktuellen Reiches
+function realmEconomy(dt) {
   updateCitizens(dt);
   for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : wk.kind === 'geologist' ? updateGeologist(wk, dt) :
     wk.kind === 'walker' ? updateWalker(wk, dt) : updateWorker(wk, dt);
   if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
-  updateFoe(dt);                                                  // der Computergegner (Abend 15)
   dispatchTimer -= dt;
   if (dispatchTimer <= 0) {
     dispatchTimer = 1; updateTraffic(); dispatch(); updateStock();
@@ -280,6 +293,7 @@ stockEl.addEventListener('click', e => {
   stockOpen = !stockOpen; updateStock();
 });
 function updateStock() {
+  if (ME !== 1) return;                                          // die Anzeige zeigt nur dein Lager
   if (stockOpen === null) stockOpen = !smallScreen();
   const houses = buildings.filter(isStore).length;
   const total = houses ? storeStock : {};

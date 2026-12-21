@@ -6,6 +6,7 @@ let msgTimer = 0;
 // Meldung oben in der Mitte. Liegt dort die Lageranzeige (auf dem Handy fast immer), rückt die
 // Meldung darunter. Lange Texte (z. B. Gebäude-Infos) bleiben länger stehen, damit man sie lesen kann.
 function toast(text, ok) {
+  if (ME !== 1) return;                                         // Meldungen nur für dich, nicht für den Gegner
   msgEl.textContent = text; msgEl.className = 'msg show' + (ok ? ' ok' : '');
   placeToast();
   clearTimeout(msgTimer);
@@ -109,11 +110,10 @@ function draw() {
     }
     ctx.stroke();
   };
-  line(foeRoads, 7, 'rgba(70,45,20,0.75)');                         // Wege des Gegners (ohne Träger)
-  line(foeRoads, 4.5, '#cdb084');
-  line(roadEdges, 7, 'rgba(70,45,20,0.75)');
-  line(roadEdges, 4.5, '#d8b77a');
-  const mains = mainRoadEdges();                                   // Hauptstraßen: breiter, gepflastert
+  const foeR = realms[2] ? realms[2].roadEdges : [];               // Wege des Gegners sehen genauso aus
+  line(roadEdges, 7, 'rgba(70,45,20,0.75)'); line(foeR, 7, 'rgba(70,45,20,0.75)');
+  line(roadEdges, 4.5, '#d8b77a'); line(foeR, 4.5, '#d8b77a');
+  const mains = mainRoadEdges().concat(withRealm(2, mainRoadEdges) || []);   // Hauptstraßen: breiter, gepflastert
   if (mains.length) { line(mains, 9, 'rgba(60,50,40,0.85)'); line(mains, 6, '#b9b2a4'); line(mains, 1.2, 'rgba(255,255,255,0.35)'); }
   if (roadTarget) line(roadTarget, 5, '#e0281c');
   drawBorder(vis);                                                 // Landesgrenze (Abend 13)
@@ -125,7 +125,7 @@ function draw() {
     {
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 11); ctx.stroke();
-      ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(X, Y - 11); ctx.lineTo(X + 7, Y - 8.5); ctx.lineTo(X, Y - 6); ctx.fill();
+      ctx.fillStyle = land[i] === 2 ? FOE.color : '#f2c230'; ctx.beginPath(); ctx.moveTo(X, Y - 11); ctx.lineTo(X + 7, Y - 8.5); ctx.lineTo(X, Y - 6); ctx.fill();
     }
   }
   // Weg im Entwurf (gestrichelt), mit Vorschau bis zur Maus
@@ -148,7 +148,7 @@ function draw() {
   }
   // Waren, die an Wegpunkten liegen und auf ihren Träger warten
   const waiting = new Map();
-  for (const g of goods) if (g.node !== null) { if (!waiting.has(g.node)) waiting.set(g.node, []); waiting.get(g.node).push(g); }
+  for (const g of realms[2] ? goods.concat(realms[2].goods) : goods) if (g.node !== null) { if (!waiting.has(g.node)) waiting.set(g.node, []); waiting.get(g.node).push(g); }
   for (const [node, list] of waiting) {
     const [x, y] = P(node);
     if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
@@ -160,7 +160,7 @@ function draw() {
   }
   // Gebäude und Träger von hinten nach vorne zeichnen
   const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNotType(hover.x, hover.y, tool) } : null;
-  const list = buildings.concat(foes);
+  const list = buildings.concat(realmBuildings(2));
   if (ghost) list.push(ghost);
   const scene = list.map(b => ({ y: py(b.x, b.y), draw: () => drawBuilding(b) }));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -168,35 +168,6 @@ function draw() {
     if (tree[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawTree(i, X, Y) }); }
     if (rock[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawRock(i, X, Y) }); }
     if (known[i] && !occupied[i]) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawMarker(i, X, Y) }); }
-  }
-  for (const wk of workers) {
-    if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup', 'walk'].includes(wk.state)) continue;
-    const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
-    const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
-    const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
-    let X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
-    let water = null;
-    if (wk.state === 'work' && wk.kind === 'fisher' && (water = waterSide(wk.goal))) {   // Fischer: vor bis an die Wasserkante
-      X += water.dx * 0.42; Y += water.dy * 0.42;
-      wk.waterDir = water;
-    } else if (wk.state === 'work') X -= 6;                           // steht neben dem Baum
-    if (wk.state === 'pickup') { X -= 5; Y += 1; }                    // Jäger bückt sich neben das Tier
-    if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
-    if (wk.kind === 'hunter') {                                      // Jäger: wohin zielt er, wo fliegt der Pfeil?
-      const a = wk.prey && animals.find(o => o.id === wk.prey);
-      wk.aim = a ? animalXY(a) : null;
-      if (wk.state === 'shoot' && wk.aim) {
-        const f = 1 - Math.max(0, wk.timer) / HUNT.arrow, A = wk.aim;
-        scene.push({ y: Math.max(Y, A.Y) + 1, draw: () => drawArrow(X, Y - 8, A.X, A.Y - 5, f) });
-      }
-    }
-    if (wk.soldier !== undefined) { scene.push({ y: Y + 0.5, draw: () => drawSoldier(wk, X, Y) }); continue; }
-    if (wk.donkey) {                                                 // Esel auf dem Weg zur Hauptstraße oder heim
-      const dir = (px(bx, by) - px(ax, ay)) * (wk.backwards ? -1 : 1) >= 0 ? 1 : -1;
-      scene.push({ y: Y + 0.5, draw: () => drawDonkey(X, Y, dir, null, wk.phase, true) });
-      continue;
-    }
-    scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
   }
   for (const a of animals) {                                         // Wildtiere
     const [bx, by] = P(a.i);
@@ -210,22 +181,55 @@ function draw() {
     if ((ax < x0 - 1 || ax > x1 + 1 || ay < y0 - 1 || ay > y1 + 1) && (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1)) return null;
     return { X: px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y: py(ax, ay) + (py(bx, by) - py(ax, ay)) * f, dx: px(bx, by) - px(ax, ay) };
   };
-  for (const c of carriers.values()) {
-    if (c.donkey) {                                                  // der Esel der Hauptstraße
-      const d = c.donkey, s = onSec(c, d.u);
-      if (s) {
-        const dir = (d.target >= d.u ? 1 : -1) * (s.dx >= 0 ? 1 : -1);
-        scene.push({ y: s.Y + 0.2, draw: () => drawDonkey(s.X + 3, s.Y + 1, dir, d.good, d.phase, d.u !== d.target) });
+  // Arbeiter und Träger beider Reiche (die des Gegners laufen genauso herum)
+  const actors = () => {
+    for (const wk of workers) {
+      if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup', 'walk'].includes(wk.state)) continue;
+      const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
+      const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
+      const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
+      let X = px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y = py(ax, ay) + (py(bx, by) - py(ax, ay)) * f;
+      let water = null;
+      if (wk.state === 'work' && wk.kind === 'fisher' && (water = waterSide(wk.goal))) {   // Fischer: vor bis an die Wasserkante
+        X += water.dx * 0.42; Y += water.dy * 0.42;
+        wk.waterDir = water;
+      } else if (wk.state === 'work') X -= 6;                           // steht neben dem Baum
+      if (wk.state === 'pickup') { X -= 5; Y += 1; }                    // Jäger bückt sich neben das Tier
+      if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
+      if (wk.kind === 'hunter') {                                      // Jäger: wohin zielt er, wo fliegt der Pfeil?
+        const a = wk.prey && animals.find(o => o.id === wk.prey);
+        wk.aim = a ? animalXY(a) : null;
+        if (wk.state === 'shoot' && wk.aim) {
+          const f = 1 - Math.max(0, wk.timer) / HUNT.arrow, A = wk.aim;
+          scene.push({ y: Math.max(Y, A.Y) + 1, draw: () => drawArrow(X, Y - 8, A.X, A.Y - 5, f) });
+        }
       }
+      if (wk.soldier !== undefined) { scene.push({ y: Y + 0.5, draw: () => drawSoldier(wk, X, Y) }); continue; }
+      if (wk.donkey) {                                                 // Esel auf dem Weg zur Hauptstraße oder heim
+        const dir = (px(bx, by) - px(ax, ay)) * (wk.backwards ? -1 : 1) >= 0 ? 1 : -1;
+        scene.push({ y: Y + 0.5, draw: () => drawDonkey(X, Y, dir, null, wk.phase, true) });
+        continue;
+      }
+      scene.push({ y: Y + 0.5, draw: () => drawWorker(wk, X, Y) });
     }
-    if ((c.jam || 0) >= JAM_WARN) {                                  // Stau: Warnschild in der Wegmitte
-      const s = onSec(c, c.sec.len / 2);
-      if (s) scene.push({ y: s.Y + 30, draw: () => drawJamSign(s.X, s.Y - 14) });
+    for (const c of carriers.values()) {
+      if (c.donkey) {                                                  // der Esel der Hauptstraße
+        const d = c.donkey, s = onSec(c, d.u);
+        if (s) {
+          const dir = (d.target >= d.u ? 1 : -1) * (s.dx >= 0 ? 1 : -1);
+          scene.push({ y: s.Y + 0.2, draw: () => drawDonkey(s.X + 3, s.Y + 1, dir, d.good, d.phase, d.u !== d.target) });
+        }
+      }
+      if ((c.jam || 0) >= JAM_WARN) {                                  // Stau: Warnschild in der Wegmitte
+        const s = onSec(c, c.sec.len / 2);
+        if (s) scene.push({ y: s.Y + 30, draw: () => drawJamSign(s.X, s.Y - 14) });
+      }
+      if (c.vacant) continue;                                          // hier ist noch kein Träger
+      const s = onSec(c, c.u);
+      if (s) scene.push({ y: s.Y, draw: () => drawCarrier(c, s.X, s.Y) });
     }
-    if (c.vacant) continue;                                          // hier ist noch kein Träger
-    const s = onSec(c, c.u);
-    if (s) scene.push({ y: s.Y, draw: () => drawCarrier(c, s.X, s.Y) });
-  }
+  };
+  actors(); withRealm(2, actors);
   scene.sort((a, b) => a.y - b.y);
   for (const o of scene) o.draw();
   // Punkt unter der Maus

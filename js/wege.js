@@ -18,7 +18,7 @@ function walkable(i) {
 function stepProblem(a, b) {
   if (hasEdge(a, b)) return 'Hier liegt schon ein Weg';
   if (!walkable(b)) return 'Dort kann man nicht gehen';
-  if (land[b] !== 1) return land[b] === 2 ? `Dort ist das Land von ${FOE.name}` : 'Dort ist nicht dein Land';
+  if (land[b] !== ME) return land[b] && ME === 1 ? `Dort ist das Land von ${FOE.name}` : 'Dort ist nicht dein Land';
   if (Math.abs(heights[a] - heights[b]) > MAX_ROAD_SLOPE) return 'Zu steil für einen Weg';
   if (occupied[b] && !flagOwner[b]) return 'Dort steht ein Gebäude';
   if (tree[b] > 0) return 'Dort steht ein Baum';

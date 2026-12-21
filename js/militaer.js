@@ -25,7 +25,7 @@ const claims = b => !b.site && (b.type === 'hq' || BUILDING_TYPES[b.type].milita
 const landKey = b => b.done !== undefined ? b.done : b.type === 'hq' ? 0 : b.id;
 function computeLand() {
   land.fill(0);
-  const all = buildings.concat(foes).filter(claims).sort((a, b) => landKey(a) - landKey(b));
+  const all = realmBuildings(1).concat(realmBuildings(2)).filter(claims).sort((a, b) => landKey(a) - landKey(b));
   for (const b of all) { const o = b.owner || 1; for (const i of claimArea(b)) if (!land[i]) land[i] = o; }
   borderEdges = borderOf(1); foeBorderEdges = borderOf(2);
   computeSpots();
