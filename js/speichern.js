@@ -33,6 +33,7 @@ function saveGame() {
     carriers: [...carriers.values()].map(c => ({ ...c, sec: undefined, good: c.good ? c.good.id : null,
       donkey: c.donkey ? { ...c.donkey, sec: undefined, good: c.donkey.good ? c.donkey.good.id : null } : null })),
     workers, animals, animalRespawn,
+    foes, foe, foeRoads: [...foeRoads], foeRoad: packArr(foeRoad), landOrder,          // Computergegner (Abend 15)
     cam: { x: cam.x, y: cam.y, zoom: cam.zoom }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); return true; }
@@ -66,6 +67,12 @@ function loadGame() {
       carriers.set(key, { key, sec, u: sec.len / 2, target: sec.len / 2, state: 'idle', good: null, phase: 0, vacant: true, walker: 0 });
     workers = data.workers; animals = data.animals; animalRespawn = data.animalRespawn;
     netVersion++;
+    if (data.foes) {                                            // Computergegner
+      foes = data.foes; foe = data.foe; foeRoads = new Set(data.foeRoads); unpackArr(data.foeRoad, foeRoad); landOrder = data.landOrder || 0;
+    } else {                                                    // alter Spielstand ohne Gegner: jetzt einen dazusetzen
+      foes = []; foe = null; foeRoads = new Set(); foeRoad.fill(0); landOrder = nextId;
+      computeLand(); placeFoeHQ();
+    }
     computeLand();
     if (data.cam) Object.assign(cam, data.cam);
     return true;

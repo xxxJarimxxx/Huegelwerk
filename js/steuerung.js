@@ -43,9 +43,9 @@ let tapStart = null, tapValid = false;
 function onTap(sx, sy) {
   const w = screenToWorld(sx, sy);
   if (!tool) {                                       // Nur ansehen: Infos zum Gebäude
-    const id = buildingAt(w.x, w.y), b = buildings.find(o => o.id === id);
+    const id = buildingAt(w.x, w.y), b = buildings.find(o => o.id === id) || foes.find(o => o.id === id);
     const m = b ? -1 : markerAt(w.x, w.y);
-    if (b) toast(buildingInfo(b), true);
+    if (b) toast(b.owner === 2 ? foeInfo(b) : buildingInfo(b), true);
     else if (m >= 0) toast(markerInfo(m), true);         // Tipp auf ein Schild: Rohstoff und Menge
     selected = b ? b.id : 0;                         // Tipp daneben blendet den Bereich wieder aus
     draw();
@@ -210,6 +210,7 @@ document.getElementById('newMapYes').addEventListener('click', () => {
   if (Date.now() - newMapOpened < 500) return;
   newMapDlg.close();
   generateMap(); hover = null; centerCamera(); updateStock(); draw();
+  if (foeHello) setTimeout(() => toast(foeHello, true), 600);
   saveGame();                                           // der alte Spielstand wird ersetzt
   toast('Neue Karte – viel Spaß!', true);
 });

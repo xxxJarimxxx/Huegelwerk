@@ -109,6 +109,8 @@ function draw() {
     }
     ctx.stroke();
   };
+  line(foeRoads, 7, 'rgba(70,45,20,0.75)');                         // Wege des Gegners (ohne Träger)
+  line(foeRoads, 4.5, '#cdb084');
   line(roadEdges, 7, 'rgba(70,45,20,0.75)');
   line(roadEdges, 4.5, '#d8b77a');
   const mains = mainRoadEdges();                                   // Hauptstraßen: breiter, gepflastert
@@ -158,7 +160,7 @@ function draw() {
   }
   // Gebäude und Träger von hinten nach vorne zeichnen
   const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNotType(hover.x, hover.y, tool) } : null;
-  const list = buildings.slice();
+  const list = buildings.concat(foes);
   if (ghost) list.push(ghost);
   const scene = list.map(b => ({ y: py(b.x, b.y), draw: () => drawBuilding(b) }));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {

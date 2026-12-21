@@ -13,12 +13,13 @@ function footprint(x, y, size) {
 }
 const flagOf = (x, y) => nb(x, y, 5);
 // Prüft, ob ein Gebäude der Größe hier stehen darf. Liefert '' (ja) oder den Grund (nein).
-function whyNot(x, y, size, oreType) {
+function whyNot(x, y, size, oreType, owner = 1) {   // owner 2 = der Computergegner
   const pts = footprint(x, y, size), flag = flagOf(x, y);
   for (const [a, b] of [...pts, flag]) if (!inMap(a, b)) return 'Zu nah am Kartenrand';
-  for (const [a, b] of [...pts, flag]) if (!land[idx(a, b)]) return 'Das ist nicht dein Land – baue ein Militärgebäude, um die Grenze zu erweitern';
+  for (const [a, b] of [...pts, flag]) if (land[idx(a, b)] !== owner)
+    return land[idx(a, b)] === 2 ? `Das ist das Land von ${FOE.name}` : 'Das ist nicht dein Land – baue ein Militärgebäude, um die Grenze zu erweitern';
   for (const [a, b] of [...pts, flag]) if (occupied[idx(a, b)]) return 'Hier steht schon etwas';
-  for (const [a, b] of pts) if (roadDeg[idx(a, b)]) return 'Hier verläuft ein Weg';
+  for (const [a, b] of pts) if (roadDeg[idx(a, b)] || foeRoad[idx(a, b)]) return 'Hier verläuft ein Weg';
   for (const [a, b] of [...pts, flag]) if (tree[idx(a, b)] > 0) return 'Hier stehen Bäume im Weg';
   for (const [a, b] of [...pts, flag]) if (rock[idx(a, b)] > 0) return 'Hier liegen Felsen im Weg';
   for (const [a, b] of [...pts, flag]) if (crop[idx(a, b)] > 0) return 'Hier ist ein Getreidefeld';
@@ -48,7 +49,7 @@ function computeSpots() {
 // Gebäude abreißen: Punkte und Eingang werden wieder frei
 function demolish(id) {
   const b = buildings.find(b => b.id === id);
-  if (!b) return;
+  if (!b) { if (foes.some(f => f.id === id)) toast(`Das gehört ${FOE.name} – abreißen kannst du nur deine eigenen Gebäude`, false); return; }
   if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
   buildings = buildings.filter(o => o.id !== id);
   for (let i = 0; i < occupied.length; i++) if (occupied[i] === id) occupied[i] = 0;
@@ -108,7 +109,7 @@ function onHouse(b, wx, wy) {
 // Welches Gebäude liegt an dieser Weltposition? Zuerst das gezeichnete Haus
 // (vorne liegende zuerst), sonst der Punkt darunter (Grundfläche oder Flagge).
 function buildingAt(wx, wy) {
-  const front = buildings.slice().sort((a, b) => b.y - a.y || b.x - a.x);
+  const front = buildings.concat(foes).sort((a, b) => b.y - a.y || b.x - a.x);
   for (const b of front) if (onHouse(b, wx, wy)) return b.id;
   const p = pickPoint(wx, wy);
   return p ? occupied[idx(p.x, p.y)] : 0;
@@ -136,9 +137,11 @@ function finishBuilding(b, quiet) {
   hireWorker(b);
   const T = BUILDING_TYPES[b.type];
   if (T.military) {                                     // Militärgebäude: die Grenze rückt nach außen
-    const before = land.reduce((a, v) => a + v, 0);
+    const mine = () => land.reduce((a, v) => a + (v === 1), 0);
+    const before = mine();
+    b.done = ++landOrder;                               // wer zuerst fertig ist, bekommt das Land
     computeLand();
-    const gain = land.reduce((a, v) => a + v, 0) - before;
+    const gain = mine() - before;
     b.soldiers = []; b.sComing = 0;                     // Ränge der Soldaten im Gebäude, Soldaten auf dem Weg hierher
     b.status = `hält die Grenze (Umkreis ${T.radius}) · wartet auf Soldaten`;
     if (!quiet) toast(`${T.name} ist fertig – ${gain > 0 ? `die Grenze rückt vor, ${gain} Felder neues Land` : 'hier war schon dein Land'}`, true);
@@ -159,14 +162,14 @@ function ringOffsets(R) {
     return [...seen].map(i => { const [x, y] = P(i); return [x - cx, y - cy]; });
   });
 }
-function hqRoom(x, y, near, wide) {
+function hqRoom(x, y, near, wide, sp = spots) {
   let free = 0, medium = 0, trees = 0;
   for (const [dx, dy] of near[y & 1]) {
     const a = x + dx, c = y + dy;
     if (!inMap(a, c)) continue;
     const i = idx(a, c);
-    if (spots[i] >= 1) free++;
-    if (spots[i] >= 2) medium++;
+    if (sp[i] >= 1) free++;
+    if (sp[i] >= 2) medium++;
   }
   for (const [dx, dy] of wide[y & 1]) { const a = x + dx, c = y + dy; if (inMap(a, c) && tree[idx(a, c)] >= 1) trees++; }
   return { free, medium, trees };

@@ -19,6 +19,7 @@ if (!resumed) { generateMap(); centerCamera(); }
 resize();
 updateStock();
 if (resumed) toast('Willkommen zurück – dein Spiel geht weiter', true);
+else if (foeHello) toast(foeHello, true);
 requestAnimationFrame(loop);
 // Als App offline spielbar machen (nur auf der echten Webseite, nicht als Datei oder eingebettet)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window.self)

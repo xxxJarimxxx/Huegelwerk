@@ -214,7 +214,7 @@ function drawBuilding(b) {
   const fpx = px(fx, fy), fpy = py(fx, fy);
   ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(fpx, fpy); ctx.lineTo(fpx, fpy - 12); ctx.stroke();
-  ctx.fillStyle = '#c8281e'; ctx.beginPath(); ctx.moveTo(fpx, fpy - 12); ctx.lineTo(fpx + 8, fpy - 9.5); ctx.lineTo(fpx, fpy - 7); ctx.fill();
+  ctx.fillStyle = b.owner === 2 ? FOE.color : '#c8281e'; ctx.beginPath(); ctx.moveTo(fpx, fpy - 12); ctx.lineTo(fpx + 8, fpy - 9.5); ctx.lineTo(fpx, fpy - 7); ctx.fill();
   // Schatten (gemalte Bilder bringen ihren eigenen Boden mit)
   if (!D.img) {
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -244,6 +244,13 @@ function drawBuilding(b) {
     }
   }
   if (site) drawProgressBar(b, bx, by - h - roofH - 7, w);
+  if (b.owner === 2 && prog >= 1) {                                    // Gebäude des Gegners: lila Banner am Mast
+    const X = bx - w / 2 + 2, Y = by - h - roofH * 0.35, wave = Math.sin(performance.now() / 300 + b.id) * 1.2;
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(X, Y + 6); ctx.lineTo(X, Y - 10); ctx.stroke();
+    ctx.fillStyle = FOE.color; ctx.strokeStyle = FOE.dark; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(X, Y - 10); ctx.lineTo(X + 9, Y - 9 + wave); ctx.lineTo(X + 7, Y - 6 + wave); ctx.lineTo(X + 9, Y - 3 + wave); ctx.lineTo(X, Y - 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   if (doom) {   // rot einfärben und ein X darüber
     ctx.fillStyle = 'rgba(220,30,20,0.45)';
     ctx.fillRect(bx - w / 2 - 3, by - h - roofH, w + 6, h + roofH);

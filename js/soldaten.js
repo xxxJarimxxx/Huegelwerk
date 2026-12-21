@@ -128,7 +128,7 @@ function soldiersHTML() {
     (!houses ? `<p class="stock-note">Baue ein Militärgebäude – dann ziehen Soldaten ein.</p>` : '') +
     (houses && used + workers.filter(wk => wk.job === 'soldier').length < places && !storeSoldiers.some(n => n) ?
       `<p class="stock-note warn">Freie Plätze, aber keine Soldaten im Lager${arm ? '' : ' – baue eine Rüstkammer'}</p>` : '') +
-    `<p class="stock-note">Training im Militärgebäude: je 1 Bier + Fleisch + Brot hebt einen Soldaten um einen Rang.</p>`;
+    `<p class="stock-note">Training im Militärgebäude: je 1 Bier + Fleisch + Brot hebt einen Soldaten um einen Rang.</p>` + foeSummaryHTML();
 }
 
 // ---------- Zeichnen: Plätze über dem Militärgebäude (Punkt je Platz, Farbe = Rang) ----------

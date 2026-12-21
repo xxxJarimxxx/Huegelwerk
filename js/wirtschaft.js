@@ -260,6 +260,7 @@ function updateEconomy(dt) {
     wk.kind === 'walker' ? updateWalker(wk, dt) : updateWorker(wk, dt);
   if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
+  updateFoe(dt);                                                  // der Computergegner (Abend 15)
   dispatchTimer -= dt;
   if (dispatchTimer <= 0) {
     dispatchTimer = 1; updateTraffic(); dispatch(); updateStock();

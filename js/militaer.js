@@ -20,42 +20,54 @@ const claimArea = b => ringAround(idx(b.x, b.y), BUILDING_TYPES[b.type].radius);
 const claims = b => !b.site && (b.type === 'hq' || BUILDING_TYPES[b.type].military);
 
 // Eigenes Land neu bestimmen (nach Fertigstellen oder Abriss eines Militärgebäudes, beim Laden)
+// land[i]: 0 = niemandes Land, 1 = deins, 2 = des Gegners (Abend 15).
+// Wer zuerst da war, behält das Land: Gebäude in der Reihenfolge ihrer Fertigstellung (b.done).
+const landKey = b => b.done !== undefined ? b.done : b.type === 'hq' ? 0 : b.id;
 function computeLand() {
   land.fill(0);
-  for (const b of buildings) if (claims(b)) for (const i of claimArea(b)) land[i] = 1;
-  // Grenzlinie: ein Kantenstück zwischen zwei eigenen Punkten, das eigenes von fremdem Land trennt
-  // (von den beiden Dreiecken an der Kante gehört genau eines ganz zu meinem Land)
-  borderEdges = [];
+  const all = buildings.concat(foes).filter(claims).sort((a, b) => landKey(a) - landKey(b));
+  for (const b of all) { const o = b.owner || 1; for (const i of claimArea(b)) if (!land[i]) land[i] = o; }
+  borderEdges = borderOf(1); foeBorderEdges = borderOf(2);
+  computeSpots();
+}
+// Grenzlinie: ein Kantenstück zwischen zwei Punkten des Besitzers o, das sein Land von fremdem trennt
+// (von den beiden Dreiecken an der Kante gehört genau eines ganz zu seinem Land)
+function borderOf(o) {
+  const out = [];
   for (let i = 0; i < land.length; i++) {
-    if (!land[i]) continue;
+    if (land[i] !== o) continue;
     const ni = nbIdx(i);
-    if (ni.length === 6 && ni.every(n => land[n])) continue;     // mitten im eigenen Land
+    if (ni.length === 6 && ni.every(n => land[n] === o)) continue;   // mitten im Land
     for (const n of ni) {
-      if (n < i || !land[n]) continue;
+      if (n < i || land[n] !== o) continue;
       const common = nbIdx(n).filter(m => ni.includes(m));       // die dritten Ecken der zwei Dreiecke
-      const own = common.filter(m => land[m]).length;
-      if (own < 2) borderEdges.push(i, n);
+      const own = common.filter(m => land[m] === o).length;
+      if (own < 2) out.push(i, n);
     }
   }
-  computeSpots();
+  return out;
 }
 
 // ---------- Zeichnen ----------
 // Grenze: dunkler Rand, blaue Linie, darauf weiße Striche
 function drawBorder(vis) {
-  if (!borderEdges.length) return;
+  drawBorderLine(vis, borderEdges, 'rgba(10,20,50,0.55)', '#3d8bfd');
+  drawBorderLine(vis, foeBorderEdges, 'rgba(40,10,60,0.6)', FOE.color);   // Grenze des Gegners: lila
+}
+function drawBorderLine(vis, edges, dark, color) {
+  if (!edges.length) return;
   const path = () => {
     ctx.beginPath();
-    for (let k = 0; k < borderEdges.length; k += 2) {
-      const a = borderEdges[k], b = borderEdges[k + 1];
+    for (let k = 0; k < edges.length; k += 2) {
+      const a = edges[k], b = edges[k + 1];
       if (!vis(a) && !vis(b)) continue;
       const [ax, ay] = P(a), [bx, by] = P(b);
       ctx.moveTo(px(ax, ay), py(ax, ay)); ctx.lineTo(px(bx, by), py(bx, by));
     }
   };
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  path(); ctx.strokeStyle = 'rgba(10,20,50,0.55)'; ctx.lineWidth = 5; ctx.stroke();
-  ctx.strokeStyle = '#3d8bfd'; ctx.lineWidth = 3; ctx.stroke();
+  path(); ctx.strokeStyle = dark; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
   ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
 }
 // Militärgebäude: Steinbau mit Zinnen, je nach Größe Türme, oben eine blaue Fahne
@@ -99,7 +111,7 @@ function drawMilitary(b, T, bx, by, w, h, roofH) {
     const t = performance.now() / 300, wave = Math.sin(t + b.id) * 1.2;
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(flagX, flagY); ctx.lineTo(flagX, flagY - 9); ctx.stroke();
-    ctx.fillStyle = bad ? '#811' : '#2f6fe0';
+    ctx.fillStyle = bad ? '#811' : b.owner === 2 ? FOE.color : '#2f6fe0';
     ctx.beginPath(); ctx.moveTo(flagX, flagY - 9); ctx.quadraticCurveTo(flagX + 4, flagY - 9.5 + wave, flagX + 8, flagY - 7.5 + wave);
     ctx.lineTo(flagX, flagY - 5.5); ctx.fill();
   }
