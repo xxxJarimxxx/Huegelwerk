@@ -103,13 +103,13 @@ function updateAttacker(wk, dt) {
     const att = RANKS[wk.soldier].name, def = RANKS[wk.enemy].name;
     if (Math.random() < winChance(wk.soldier, wk.enemy)) {          // Angreifer gewinnt: der Verteidiger fällt
       if (t && wk.soldier < TOP_RANK && Math.random() < 0.25) wk.soldier++;   // manchmal lernt er dabei dazu
-      tell(ME, `Sieg! Dein ${att} besiegt einen ${def} von ${realmName(wk.towards)}`, true);
-      tell(wk.towards, `Dein ${def} hat gegen einen ${att} von ${realmName(ME)} verloren`, false);
+      tell(ME, `Sieg! Dein ${att} besiegt einen ${def} von ${realmName(wk.towards)}`, true, t || wk.path[wk.path.length - 1]);
+      tell(wk.towards, `Dein ${def} hat gegen einen ${att} von ${realmName(ME)} verloren`, false, t || wk.path[wk.path.length - 1]);
       wk.enemy = -1; wk.state = 'siege';
     } else {                                                        // Angreifer fällt, der Verteidiger geht zurück
       if (t) returnDefender(t, wk.enemy);
-      tell(ME, `Dein ${att} ist im Kampf gegen einen ${def} gefallen`, false);
-      tell(wk.towards, `Dein ${def} hat einen ${att} von ${realmName(ME)} besiegt!`, true);
+      tell(ME, `Dein ${att} ist im Kampf gegen einen ${def} gefallen`, false, t || wk.path[wk.path.length - 1]);
+      tell(wk.towards, `Dein ${def} hat einen ${att} von ${realmName(ME)} besiegt!`, true, t || wk.path[wk.path.length - 1]);
       wk.gone = true;
     }
     return;
@@ -128,7 +128,7 @@ function updateAttacker(wk, dt) {
   wk.gone = true;
 }
 // Meldung nur an dich (auch wenn gerade der Gegner am Zug ist)
-function tell(o, text, ok) { if (o === 1) { const m = ME; ME = 1; toast(text, ok); ME = m; } }
+function tell(o, text, ok, at) { if (o === 1) { const m = ME; ME = 1; toast(text, ok, at); ME = m; } }
 
 // ---------- Erobern ----------
 function conquer(t, rank) {
@@ -142,13 +142,13 @@ function conquer(t, rank) {
   });
   if (t.type === 'hq') {                                            // Hauptlager: wird zerstört, der Soldat geht heim
     storeSoldiers[rank]++;
-    tell(att, `Das Hauptlager von ${FOE.name} ist zerstört!`, true);
-    tell(def, `${FOE.name} hat dein Hauptlager zerstört!`, false);
+    tell(att, `Das Hauptlager von ${FOE.name} ist zerstört!`, true, t);
+    tell(def, `${FOE.name} hat dein Hauptlager zerstört!`, false, t);
   } else {                                                          // Militärgebäude: gehört jetzt dem Sieger
     t.owner = att; t.soldiers = [rank]; t.sComing = 0; t.fight = 0; t.won = ++conquests; t.input = {};
     buildings.push(t);
-    tell(att, `Erobert! ${name} gehört jetzt dir – verbinde die Flagge mit einem Weg, dann kommen mehr Soldaten`, true);
-    tell(def, `${FOE.name} hat dein Gebäude „${name}“ erobert!`, false);
+    tell(att, `Erobert! ${name} gehört jetzt dir – verbinde die Flagge mit einem Weg, dann kommen mehr Soldaten`, true, t);
+    tell(def, `${FOE.name} hat dein Gebäude „${name}“ erobert!`, false, t);
   }
   computeLand();
   withRealm(def, burnLostLand);                                     // was beim Verlierer jetzt auf fremdem Land steht
@@ -162,7 +162,7 @@ function burnLostLand() {
   for (const b of lost) {
     if (b.type === 'hq') continue;
     demolish(b.id, true);
-    tell(ME, `Dein Gebäude „${BUILDING_TYPES[b.type].name}“ ist abgebrannt – das Land gehört jetzt ${FOE.name}`, false);
+    tell(ME, `Dein Gebäude „${BUILDING_TYPES[b.type].name}“ ist abgebrannt – das Land gehört jetzt ${FOE.name}`, false, b);
   }
   const keys = new Set([...roadEdges].filter(k => land[Math.floor(k / N)] !== ME || land[k % N] !== ME));
   if (keys.size) removeRoad(keys, true);
@@ -224,7 +224,7 @@ function aiAttack() {
   }
   if (!best) return false;
   const n = startAttack(best.t, best.n);
-  if (n) tell(1, `Achtung! ${FOE.name} greift dein Gebäude „${BUILDING_TYPES[best.t.type].name}“ mit ${n} Soldat${n === 1 ? '' : 'en'} an!`, false);
+  if (n) tell(1, `Achtung! ${FOE.name} greift dein Gebäude „${BUILDING_TYPES[best.t.type].name}“ mit ${n} Soldat${n === 1 ? '' : 'en'} an!`, false, best.t);
   return n > 0;
 }
 // Fremd gewordene, noch nicht angeschlossene Gebäude (erobert) bekommen einen Weg

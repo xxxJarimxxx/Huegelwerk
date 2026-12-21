@@ -144,10 +144,10 @@ function finishBuilding(b, quiet) {
     const gain = mine() - before;
     b.soldiers = []; b.sComing = 0;                     // Ränge der Soldaten im Gebäude, Soldaten auf dem Weg hierher
     b.status = `hält die Grenze (Umkreis ${T.radius}) · wartet auf Soldaten`;
-    if (!quiet) toast(`${T.name} ist fertig – ${gain > 0 ? `die Grenze rückt vor, ${gain} Felder neues Land` : 'hier war schon dein Land'}`, true);
+    if (!quiet) toast(`${T.name} ist fertig – ${gain > 0 ? `die Grenze rückt vor, ${gain} Felder neues Land` : 'hier war schon dein Land'}`, true, b);
     return;
   }
-  if (!quiet) toast(T.name + ' ist fertig gebaut', true);
+  if (!quiet) toast(T.name + ' ist fertig gebaut', true, b);
 }
 // Zu Spielbeginn: das Hauptlager mit Startvorrat. Es kommt an eine Stelle, an der ringsum
 // (bis 6 Schritte) genug Bauplatz für die ersten Gebäude ist und in der Nähe (bis 10 Schritte)

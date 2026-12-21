@@ -114,7 +114,7 @@ document.addEventListener('touchend', e => {
   const now = Date.now();
   if (now - lastTouchEnd < 350 && e.target !== canvas) {
     e.preventDefault();
-    const b = e.target.closest && e.target.closest('button');
+    const b = e.target.closest && e.target.closest('button, .msg.go');
     if (b) b.click();                                    // der zweite Tipp zählt trotzdem
   }
   lastTouchEnd = now;

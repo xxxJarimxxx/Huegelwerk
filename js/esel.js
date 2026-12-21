@@ -34,7 +34,8 @@ function updateTraffic() {
       const farm = buildings.some(b => b.type === 'donkeyfarm');
       toast(storeStock.donkey > 0 ? 'Stau! Ein Weg wird zur Hauptstraße – ein Esel kommt zum Helfen'
         : farm ? 'Stau! Ein Weg wird zur Hauptstraße – der nächste Esel aus der Eselzucht hilft dort'
-        : 'Stau! Ein Weg wird zur Hauptstraße – baue eine Eselzucht, dann hilft dort ein Esel', storeStock.donkey > 0);
+        : 'Stau! Ein Weg wird zur Hauptstraße – baue eine Eselzucht, dann hilft dort ein Esel', storeStock.donkey > 0,
+        c.sec.path[Math.floor(c.sec.path.length / 2)]);
     }
   }
 }

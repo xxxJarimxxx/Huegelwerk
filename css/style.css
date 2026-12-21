@@ -81,6 +81,8 @@ button:focus-visible{outline:3px solid #fff}
   font-weight:800;box-shadow:0 2px 10px #0006;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .msg.show{opacity:1}
 .msg.ok{background:#2f6b1f}
+.msg.go{pointer-events:auto;cursor:pointer}
+.msg-go{display:block;font-size:.8em;font-weight:500;opacity:.9;margin-top:2px}
 @media (prefers-reduced-motion:reduce){.msg{transition:none}}
 .info{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));background:#000a;border-radius:8px;
   padding:6px 10px;font-size:14px;pointer-events:none}

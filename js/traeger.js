@@ -91,7 +91,7 @@ function dropGoods(list) {
   for (const g of list) for (const c of carriers.values()) for (const a of c.donkey ? [c, c.donkey] : [c])
     if (a.good === g) { a.good = null; a.state = 'idle'; a.target = a.sec.len / 2; }
   goods = goods.filter(g => !list.includes(g));
-  toast(`${list.length} Ware${list.length === 1 ? '' : 'n'} verloren (Weg oder Ziel fehlt)`, false);
+  toast(`${list.length} Ware${list.length === 1 ? '' : 'n'} verloren (Weg oder Ziel fehlt)`, false, list[0] && list[0].node);
 }
 // Route: Wie weit ist jeder Wegpunkt vom Ziel entfernt? (Breitensuche vom Ziel aus,
 // wird je Ziel zwischengespeichert, bis sich das Wegenetz ändert)

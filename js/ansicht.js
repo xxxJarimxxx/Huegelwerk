@@ -5,13 +5,29 @@ const msgEl = document.getElementById('msg');
 let msgTimer = 0;
 // Meldung oben in der Mitte. Liegt dort die Lageranzeige (auf dem Handy fast immer), rückt die
 // Meldung darunter. Lange Texte (z. B. Gebäude-Infos) bleiben länger stehen, damit man sie lesen kann.
-function toast(text, ok) {
+// at (wahlweise): wo das passiert ist – ein Gebäude, {x, y} oder eine Punktnummer. Dann kann man
+// die Meldung antippen, und die Karte schwenkt dorthin (ein Ring markiert kurz die Stelle).
+let msgAt = null, ping = null;
+function toast(text, ok, at) {
   if (ME !== 1) return;                                         // Meldungen nur für dich, nicht für den Gegner
-  msgEl.textContent = text; msgEl.className = 'msg show' + (ok ? ' ok' : '');
+  msgAt = at === undefined || at === null ? null : typeof at === 'number' ? { x: P(at)[0], y: P(at)[1] } : { x: at.x, y: at.y };
+  msgEl.textContent = text;
+  if (msgAt) { const h = document.createElement('span'); h.className = 'msg-go'; h.textContent = '👆 Antippen: hinschauen'; msgEl.append(h); }
+  msgEl.className = 'msg show' + (ok ? ' ok' : '') + (msgAt ? ' go' : '');
   placeToast();
   clearTimeout(msgTimer);
-  msgTimer = setTimeout(() => msgEl.className = 'msg' + (ok ? ' ok' : ''), Math.min(6000, 1800 + text.length * 35));
+  const time = Math.min(6000, 1800 + text.length * 35) + (msgAt ? 1500 : 0);   // mit Ort etwas länger, damit man tippen kann
+  msgTimer = setTimeout(hideToast, time);
 }
+function hideToast() { msgEl.className = msgEl.className.replace(' show', '').replace(' go', ''); msgAt = null; }
+msgEl.addEventListener('click', () => {
+  if (!msgAt) return;
+  cam.x = px(msgAt.x, msgAt.y); cam.y = py(msgAt.x, msgAt.y); cam.zoom = Math.max(cam.zoom, 1.4);
+  clampCamera();
+  ping = { x: msgAt.x, y: msgAt.y, t: performance.now() };
+  clearTimeout(msgTimer); hideToast();
+  draw();
+});
 function placeToast() {
   msgEl.style.top = '';
   const m = msgEl.getBoundingClientRect(), s = document.getElementById('stock').getBoundingClientRect();
@@ -244,6 +260,19 @@ function draw() {
   scene.sort((a, b) => a.y - b.y);
   for (const o of scene) o.draw();
   // Punkt unter der Maus
+  if (ping) {                                                      // Ring an der Stelle einer angetippten Meldung
+    const f = (performance.now() - ping.t) / 2000;
+    if (f >= 1) ping = null;
+    else {
+      const X = px(ping.x, ping.y), Y = py(ping.x, ping.y) - 8;
+      ctx.lineWidth = 3 / cam.zoom;
+      for (const k of [0, 0.5]) {
+        const g = (f * 2 + k) % 1;
+        ctx.strokeStyle = `rgba(255,240,120,${1 - g})`;
+        ctx.beginPath(); ctx.arc(X, Y, 10 + g * 30, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
   if (hover) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / cam.zoom;
     ctx.beginPath(); ctx.arc(px(hover.x, hover.y), py(hover.x, hover.y), 6, 0, Math.PI * 2); ctx.stroke();
