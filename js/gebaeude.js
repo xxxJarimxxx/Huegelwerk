@@ -47,7 +47,7 @@ function computeSpots() {
   }
 }
 // Gebäude abreißen: Punkte und Eingang werden wieder frei
-function demolish(id) {
+function demolish(id, quiet) {   // quiet: ohne Meldung (beim Abbrennen nach einer Eroberung)
   const b = buildings.find(b => b.id === id);
   if (!b) { if (realmBuildings(2).some(f => f.id === id)) toast(`Das gehört ${FOE.name} – abreißen kannst du nur deine eigenen Gebäude`, false); return; }
   if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
@@ -77,7 +77,7 @@ function demolish(id) {
   if (!roadDeg[fl]) { const l = goods.filter(g => g.node === fl); if (l.length) dropGoods(l); }
   rebuildNetwork();
   computeSpots();
-  toast((b.site ? 'Baustelle ' : '') + BUILDING_TYPES[b.type].name + ' abgerissen', true);
+  if (!quiet) toast((b.site ? 'Baustelle ' : '') + BUILDING_TYPES[b.type].name + ' abgerissen', true);
 }
 // Maße des Platzhalter-Hauses je Größe (für Zeichnen und Antippen)
 const HOUSE = { w: [0, 20, 30, 42], h: [0, 14, 18, 26], roof: [0, 9, 12, 16] };

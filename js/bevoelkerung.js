@@ -77,7 +77,7 @@ function hireCarriers() {
 function population() {
   let n = citizens;
   for (const c of carriers.values()) if (!c.vacant) n++;
-  for (const wk of workers) if (['walker', 'builder', 'geologist'].includes(wk.kind) && !wk.donkey) n++;   // unterwegs (Esel zählen nicht)
+  for (const wk of workers) if (['walker', 'builder', 'geologist', 'attacker'].includes(wk.kind) && !wk.donkey) n++;   // unterwegs (Esel zählen nicht)
   for (const b of buildings) if (b.staffed && b.type in WORKER_TOOL) n++;                  // arbeitet im Haus
   n += storeSoldiers.reduce((a, c) => a + c, 0);                                          // Soldaten im Lager …
   for (const b of buildings) if (b.soldiers) n += b.soldiers.length;                      // … und in Militärgebäuden

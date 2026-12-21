@@ -184,7 +184,7 @@ function draw() {
   // Arbeiter und Träger beider Reiche (die des Gegners laufen genauso herum)
   const actors = () => {
     for (const wk of workers) {
-      if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup', 'walk'].includes(wk.state)) continue;
+      if (!['out', 'work', 'back', 'toSite', 'wait', 'build', 'leave', 'pick', 'aim', 'shoot', 'fetch', 'pickup', 'walk', 'march', 'siege', 'fight', 'retreat'].includes(wk.state)) continue;
       const atSite = wk.state === 'wait' || wk.state === 'build';         // Bauarbeiter steht an der Baustelle
       const p = wk.path, u = atSite ? p.length - 2 : wk.u, k = Math.min(Math.floor(u), p.length - 2), f = u - k;
       const [ax, ay] = P(p[Math.max(0, k)]), [bx, by] = P(p[Math.min(p.length - 1, k + 1)]);
@@ -203,6 +203,17 @@ function draw() {
           const f = 1 - Math.max(0, wk.timer) / HUNT.arrow, A = wk.aim;
           scene.push({ y: Math.max(Y, A.Y) + 1, draw: () => drawArrow(X, Y - 8, A.X, A.Y - 5, f) });
         }
+      }
+      if (wk.kind === 'attacker') {                                    // Angreifer: mit Fähnchen; im Kampf steht ihm ein Verteidiger gegenüber
+        const side = ME, foeSide = wk.towards;
+        if (wk.state === 'siege') { X -= 7 + (wk.id % 3) * 4; Y += (wk.id % 2) * 3; }   // wartet neben der Flagge
+        if (wk.state === 'fight') {
+          const hit = Math.sin(wk.phase) * 2;
+          scene.push({ y: Y + 0.5, draw: () => { drawSoldier(wk, X - 5 + hit, Y, wk.soldier, side); drawSoldier({ phase: wk.phase + 1.6 }, X + 5 - hit, Y, wk.enemy, foeSide);
+            if (Math.sin(wk.phase) > 0.8) { ctx.fillStyle = '#fff6a0'; ctx.beginPath(); ctx.arc(X, Y - 12, 2.2, 0, Math.PI * 2); ctx.fill(); } } });
+          continue;
+        }
+        scene.push({ y: Y + 0.5, draw: () => drawSoldier(wk, X, Y, wk.soldier, side) }); continue;
       }
       if (wk.soldier !== undefined) { scene.push({ y: Y + 0.5, draw: () => drawSoldier(wk, X, Y) }); continue; }
       if (wk.donkey) {                                                 // Esel auf dem Weg zur Hauptstraße oder heim

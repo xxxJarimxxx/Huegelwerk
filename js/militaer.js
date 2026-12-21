@@ -22,10 +22,15 @@ const claims = b => !b.site && (b.type === 'hq' || BUILDING_TYPES[b.type].milita
 // Eigenes Land neu bestimmen (nach Fertigstellen oder Abriss eines Militärgebäudes, beim Laden)
 // land[i]: 0 = niemandes Land, 1 = deins, 2 = des Gegners (Abend 15).
 // Wer zuerst da war, behält das Land: Gebäude in der Reihenfolge ihrer Fertigstellung (b.done).
-const landKey = b => b.done !== undefined ? b.done : b.type === 'hq' ? 0 : b.id;
+// Wer zuerst Land beansprucht, behält es: Hauptlager zuerst, dann die jüngste Eroberung, dann nach Fertigstellung
+const landKey = b => b.type === 'hq' ? -1e9 : b.won ? -1e6 - b.won : b.done !== undefined ? b.done : b.id;
 function computeLand() {
   land.fill(0);
   const all = realmBuildings(1).concat(realmBuildings(2)).filter(claims).sort((a, b) => landKey(a) - landKey(b));
+  for (const b of all) {                                         // das Gebäude selbst und seine Flagge gehören immer dem Besitzer
+    const o = b.owner || 1;
+    for (const [x, y] of [...footprint(b.x, b.y, BUILDING_TYPES[b.type].size), flagOf(b.x, b.y)]) if (inMap(x, y) && !land[idx(x, y)]) land[idx(x, y)] = o;
+  }
   for (const b of all) { const o = b.owner || 1; for (const i of claimArea(b)) if (!land[i]) land[i] = o; }
   borderEdges = borderOf(1); foeBorderEdges = borderOf(2);
   computeSpots();

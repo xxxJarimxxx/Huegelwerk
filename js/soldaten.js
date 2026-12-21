@@ -146,11 +146,16 @@ function drawSoldierSlots(b, bx, by, h, roofH) {
   }
 }
 // Soldat unterwegs: Kittel in Rangfarbe, Helm und Speer
-function drawSoldier(wk, X, Y) {
-  drawCarrier({ u: 0, target: 1, phase: wk.phase, good: null }, X, Y, RANKS[wk.soldier].color);
+function drawSoldier(wk, X, Y, rank, side) {
+  if (rank === undefined) rank = wk.soldier;
+  drawCarrier({ u: 0, target: 1, phase: wk.phase, good: null }, X, Y, RANKS[rank].color);
   const bob = Math.abs(Math.sin(wk.phase)) * 1.2;
   ctx.fillStyle = '#8a9098'; ctx.beginPath(); ctx.arc(X, Y - 11 - bob, 2.2, Math.PI, 0); ctx.fill();   // Helm
   ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 0.9;                                                     // Speer
   ctx.beginPath(); ctx.moveTo(X + 3, Y - 2 - bob); ctx.lineTo(X + 3, Y - 17 - bob); ctx.stroke();
   ctx.fillStyle = '#c8ccd2'; ctx.beginPath(); ctx.moveTo(X + 3, Y - 19.5 - bob); ctx.lineTo(X + 4.3, Y - 16.5 - bob); ctx.lineTo(X + 1.7, Y - 16.5 - bob); ctx.fill();
+  if (side) {                                                       // Fähnchen am Speer: zu welchem Reich er gehört
+    ctx.fillStyle = side === 2 ? FOE.color : '#2f6fe0';
+    ctx.beginPath(); ctx.moveTo(X + 3, Y - 16 - bob); ctx.lineTo(X + 7.5, Y - 14.5 - bob); ctx.lineTo(X + 3, Y - 13 - bob); ctx.fill();
+  }
 }

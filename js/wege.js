@@ -105,7 +105,7 @@ function roadChainAt(i) {
   }
   return out;
 }
-function removeRoad(keys) {
+function removeRoad(keys, quiet) {
   for (const k of keys) {
     roadEdges.delete(k);
     roadDeg[Math.floor(k / N)]--; roadDeg[k % N]--;
@@ -113,7 +113,7 @@ function removeRoad(keys) {
   for (let i = 0; i < N; i++) if (!roadDeg[i]) userFlag[i] = 0;
   rebuildNetwork();
   computeSpots();
-  toast(`Weg abgerissen: ${keys.size} Feld${keys.size === 1 ? '' : 'er'} lang`, true);
+  if (!quiet) toast(`Weg abgerissen: ${keys.size} Feld${keys.size === 1 ? '' : 'er'} lang`, true);
 }
 // Nächster Wegpunkt an dieser Weltposition (für das Abreißen)
 function roadPointAt(wx, wy) {

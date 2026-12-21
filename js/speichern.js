@@ -27,7 +27,7 @@ function saveGame() {
     arr: { tree: packArr(tree), rock: packArr(rock), ore: packArr(ore), oreAmt: packArr(oreAmt), known: packArr(known),
       crop: packArr(crop), occupied: packArr(occupied), flagOwner: packArr(flagOwner), roadDeg: packArr(roadDeg), userFlag: packArr(userFlag) },
     growing: [...growing], cropGrowing: [...cropGrowing], reserved: [...reserved],
-    nextId, nextGoodId, nextWalkerId, nextAnimalId, animals, animalRespawn, landOrder,
+    nextId, nextGoodId, nextWalkerId, nextAnimalId, animals, animalRespawn, landOrder, conquests,
     ...realmSnapshot(),                                         // dein Reich
     foe: withRealm(2, realmSnapshot) || null, ai,               // das Reich des Computergegners und sein „Kopf“
     cam: { x: cam.x, y: cam.y, zoom: cam.zoom }
@@ -81,7 +81,7 @@ function loadGame() {
     netVersion++;
     if (data.v === SAVE_VERSION && data.foe) {                  // das Reich des Computergegners
       realms[2] = newRealm(); withRealm(2, () => realmRestore(data.foe));
-      ai = data.ai; landOrder = data.landOrder || 0;
+      ai = data.ai; landOrder = data.landOrder || 0; conquests = data.conquests || 0;
     } else {                                                    // alter Spielstand ohne echten Gegner: jetzt einen dazusetzen
       realms[2] = null; ai = null; landOrder = nextId;
       const mineIds = new Set(buildings.map(b => b.id));        // Reste des alten, vereinfachten Gegners entfernen

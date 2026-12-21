@@ -271,7 +271,7 @@ function updateWorld(dt) {
 function realmEconomy(dt) {
   updateCitizens(dt);
   for (const wk of workers) wk.kind === 'builder' ? updateBuilder(wk, dt) : wk.kind === 'geologist' ? updateGeologist(wk, dt) :
-    wk.kind === 'walker' ? updateWalker(wk, dt) : updateWorker(wk, dt);
+    wk.kind === 'walker' ? updateWalker(wk, dt) : wk.kind === 'attacker' ? updateAttacker(wk, dt) : updateWorker(wk, dt);
   if (workers.some(wk => wk.gone)) workers = workers.filter(wk => !wk.gone);
   for (const b of buildings) updateBuilding(b, dt);
   dispatchTimer -= dt;

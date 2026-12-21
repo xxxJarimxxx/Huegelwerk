@@ -10,6 +10,8 @@
 const FOE = { name: 'Lilaland', color: '#a04fe0', dark: '#3d1660' };
 const AI = {
   firstThink: 12,           // so viele Sekunden nach Spielbeginn fängt Lilaland an
+  attackFrom: 900,          // erst nach so vielen Sekunden (15 Minuten) greift Lilaland an
+  attackGap: 150,           // danach höchstens alle so viele Sekunden ein Angriff
   think: 4,                 // alle so viele Sekunden überlegt die KI, was sie als Nächstes tut
   maxRoad: 22,              // längster Weg, den sie für ein neues Gebäude baut
   geoGap: 90, geoMax: 4,    // Geologen: Abstand in Sekunden, höchstens so viele
@@ -308,6 +310,9 @@ function aiRelieveJam() {
 function aiThink() {
   ai.jamTimer = (ai.jamTimer || 0) - AI.think;
   if (ai.jamTimer <= 0 && aiRelieveJam()) { ai.jamTimer = 30; return; }
+  // Angreifen (Abend 15, Teil 2): nicht zu früh, nicht zu oft, und nur wenn sie deutlich stärker ist
+  if (ai.time >= AI.attackFrom && ai.attackTimer <= 0) { ai.attackTimer = 20; if (aiAttack()) { ai.attackTimer = AI.attackGap; return; } }
+  if (aiConnectConquered()) return;                                 // eroberte Gebäude ans Wegenetz anschließen
   // Hauptstraße wartet auf einen Esel, aber es gibt keine Eselzucht: die kommt jetzt zuerst
   if ([...carriers.values()].some(c => c.main && !c.donkey) && !(storeStock.donkey > 0) && !aiCount('donkeyfarm') &&
       aiAfford('donkeyfarm') && citizens >= 2 && aiBuild('donkeyfarm')) return;
@@ -348,6 +353,8 @@ function aiThink() {
 function updateAI(dt) {
   if (!ai) return;
   ai.milFail = ai.milFail || 0;
+  ai.time = (ai.time || 0) + dt;
+  ai.attackTimer = (ai.attackTimer || 0) - dt;
   ai.geoTimer -= dt;
   ai.timer -= dt;
   if (ai.timer > 0) return;
@@ -361,5 +368,7 @@ function foeSummaryHTML() {
   const mine = land.reduce((a, v) => a + (v === 1), 0), his = land.reduce((a, v) => a + (v === 2), 0);
   const r = withRealm(2, () => ({ n: buildings.length, s: soldierTotal(), c: [...carriers.values()].filter(c => !c.vacant).length }));
   return `<p class="stock-note"><b style="color:${FOE.color}">${FOE.name}</b>: ${r.n} Gebäude, ${r.c} Träger, ${r.s} Soldaten · ` +
-    `Land: du ${mine}, ${FOE.name} ${his} Felder</p>`;
+    `Land: du ${mine}, ${FOE.name} ${his} Felder</p>` +
+    `<p class="stock-note"><b>Angreifen:</b> Tippe bei „Nur ansehen“ auf ein Militärgebäude von ${FOE.name}. Deine Militärgebäude ` +
+    `in der Nähe (bis ${ATTACK_RANGE} Felder) schicken alle Soldaten bis auf einen. Höherer Rang = bessere Chancen.</p>`;
 }

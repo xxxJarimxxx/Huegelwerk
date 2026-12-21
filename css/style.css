@@ -104,6 +104,9 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:10
 .dlg-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .dlg-btns button{min-height:44px;padding:8px 14px}
 .dlg-btns .danger{background:#b8321f;color:#fff}
+.atk-count{justify-content:center;align-items:center;margin-bottom:10px}
+.atk-count b{font-size:22px;min-width:32px;text-align:center}
+.atk-count button{min-width:48px;font-size:20px}
 @media (max-width:600px){.msg{font-size:14px;padding:6px 12px}}
 /* Als App vom Home-Bildschirm (iPhone): Safari meldet dort eine zu kleine Fensterhöhe, unten blieb
    ein dunkler Balken. Dann nimmt das Spiel die volle Bildschirmhöhe (--app-h, aus start/steuerung.js)
