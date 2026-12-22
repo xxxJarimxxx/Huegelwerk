@@ -5,17 +5,28 @@
 // Arbeitsgeräusche hört man nur von dem, was gerade auf dem Bildschirm ist (näher = lauter,
 // links/rechts verteilt). Dazu eine ruhige, immer etwas anders gespielte Hintergrundmusik.
 // Geräusche und Musik lassen sich im Menü getrennt ein- und ausschalten (gespeichert).
-// iPhone: Ton gibt es erst nach dem ersten Antippen, und nur wenn der Stumm-Schalter aus ist.
+// iPhone: Ton gibt es erst nach dem ersten Antippen; er spielt auch bei eingeschaltetem Stumm-Schalter.
 
 const SOUND_KEY = 'huegelwerk-klang';
 const sound = Object.assign({ sfx: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(SOUND_KEY)) || {}; } catch (e) { return {}; } })());
 const VOL = { master: 0.8, sfx: 0.55, music: 0.16 };
 let actx = null, master, sfxBus, musicBus, noiseBuf;
 
-// Beim ersten Antippen einschalten (Browser erlauben Ton erst nach einer Berührung)
+// Beim ersten Antippen einschalten (Browser erlauben Ton erst nach einer Berührung).
+// iPhone: Safari zählt nur ein Loslassen (touchend/click) als Erlaubnis, und berechnete Töne gehorchen
+// sonst dem Stumm-Schalter. Deshalb: Ton-Art „Wiedergabe“ wählen (wie ein Musik-Player) und
+// beim Antippen einmal eine winzige stille Tonspur abspielen – danach ist der Ton frei.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+let silentEl = null;
 function unlockAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
+  if (!AC || !(sound.sfx || sound.music)) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  if (!silentEl) {                                             // ältere iPhones: stille Tonspur schaltet den Stumm-Schalter ab
+    silentEl = document.createElement('audio');
+    silentEl.setAttribute('playsinline', ''); silentEl.src = SILENT_WAV; silentEl.volume = 0.01;
+    const pr = silentEl.play(); if (pr) pr.catch(() => { silentEl = null; });   // klappt es nicht, beim nächsten Antippen wieder
+  }
   if (!actx) {
     actx = new AC();
     master = actx.createGain(); master.gain.value = VOL.master; master.connect(actx.destination);
@@ -24,10 +35,13 @@ function unlockAudio() {
     noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (actx.state === 'suspended') actx.resume();
+  if (actx.state !== 'running') {                              // „suspended“ oder auf dem iPhone „interrupted“
+    actx.resume();
+    const s = actx.createBufferSource(); s.buffer = actx.createBuffer(1, 1, 22050); s.connect(actx.destination); s.start(0);   // alter Safari-Trick
+  }
   if (sound.music) startMusic();
 }
-for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+for (const ev of ['touchend', 'click', 'pointerup', 'keydown']) document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => {   // im Hintergrund still
   if (!actx) return;
   if (document.visibilityState === 'hidden') actx.suspend(); else if (sound.sfx || sound.music) actx.resume();
@@ -38,6 +52,7 @@ function setSound(kind, on) {
   if (!actx) return;
   const bus = kind === 'sfx' ? sfxBus : musicBus;
   bus.gain.setTargetAtTime(on ? VOL[kind] : 0, actx.currentTime, 0.05);
+  if (on) unlockAudio();
   if (kind === 'music' && on) startMusic();
 }
 
