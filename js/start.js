@@ -10,6 +10,7 @@ function loop(now) {
   if (!paused) {                                          // im Startmenü und auf dem Ende-Bildschirm steht das Spiel still
     for (const c of carriers.values()) { updateCarrier(c, dt); if (c.donkey) updateCarrier(c.donkey, dt); }
     updateEconomy(dt);
+    updateBirds(dt);
     autoSave(dt);
   }
   draw();

@@ -97,10 +97,11 @@ function drawTree(i, X, Y) {
   const s = (0.3 + 0.7 * tree[i]) * treeVar(i), dark = (i % 3) === 0;
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X + 2 * s, Y, 6 * s, 2.2 * s, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3a1e'; ctx.fillRect(X - 1 * s, Y - 7 * s, 2 * s, 7 * s);
+  const sway = windSway(i) * s;                                       // die Krone wiegt sich im Wind
   ctx.fillStyle = dark ? '#24561f' : '#2f6b2a';
-  ctx.beginPath(); ctx.arc(X, Y - 11 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(X + sway, Y - 11 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = dark ? '#3b7a2e' : '#4f9a3f';
-  ctx.beginPath(); ctx.arc(X - 1.8 * s, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(X - 1.8 * s + sway * 1.3, Y - 12.5 * s, 3.4 * s, 0, Math.PI * 2); ctx.fill();
 }
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
 const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a', fisher: '#3a6ea5', hunter: '#55602a' };

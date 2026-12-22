@@ -94,6 +94,7 @@ function draw() {
   const y1 = Math.min(MAP_H - 1, Math.ceil((brc.y - TOP + MAX_H * HSTEP) / TH) + 1);
   const x0 = Math.max(0, Math.floor(tl.x / TW) - 1), x1 = Math.min(MAP_W - 1, Math.ceil(brc.x / TW) + 1);
 
+  drawWaterGlints(x0, x1, y0, y1);                                  // Glitzern auf dem Wasser
   // Getreidefelder flach auf dem Boden: jung grün, reif goldgelb, mit Furchen
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);
@@ -179,7 +180,7 @@ function draw() {
   const ghost = isBuildTool() && hover ? { type: tool, x: hover.x, y: hover.y, ghost: true, ok: !whyNotType(hover.x, hover.y, tool) } : null;
   const list = buildings.concat(realmBuildings(2));
   if (ghost) list.push(ghost);
-  const scene = list.map(b => ({ y: py(b.x, b.y), draw: () => drawBuilding(b) }));
+  const scene = list.map(b => ({ y: py(b.x, b.y), draw: () => drawBuildingAnimated(b) }));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);
     if (tree[i] > 0) { const X = px(x, y), Y = py(x, y); scene.push({ y: Y, draw: () => drawTree(i, X, Y) }); }
@@ -258,8 +259,10 @@ function draw() {
     }
   };
   actors(); withRealm(2, actors);
+  pushEffects(scene);                                                // Staub, Sternchen, fallende Bäume
   scene.sort((a, b) => a.y - b.y);
   for (const o of scene) o.draw();
+  drawBirds();
   // Punkt unter der Maus
   if (ping) {                                                      // Ring an der Stelle einer angetippten Meldung
     const f = (performance.now() - ping.t) / 2000;
