@@ -17,7 +17,7 @@ const minutesText = s => { const m = Math.floor(s / 60); return m < 1 ? 'weniger
 function openStartMenu(fresh) {
   const info = document.getElementById('startInfo'), go = document.getElementById('startGo');
   if (fresh) {
-    info.textContent = 'Eine neue Zufallskarte wartet auf dich. Baue Wege, Häuser und Warenketten – und pass auf Lilaland auf!';
+    info.textContent = 'Eine neue Zufallskarte wartet auf dich. Baue Wege, Häuser und Warenketten – und pass auf deinen Gegner auf!';
     go.textContent = 'Los geht’s!';
   } else {
     const land1 = land.reduce((a, v) => a + (v === 1), 0);
@@ -37,7 +37,7 @@ function closeStartMenu() {
 startDlg.addEventListener('close', () => {               // auch Esc schließt das Menü: dann geht es weiter
   paused = endDlg.open;
   lastTime = performance.now();                          // die Pause nicht als Spielzeit nachholen
-  if (startFresh && foeHello) setTimeout(() => toast(foeHello, true, realms[2] && realms[2].buildings[0]), 300);   // antippen: zu Lilaland schauen
+  if (startFresh && foeHello) setTimeout(() => toast(foeHello, true, realms[2] && realms[2].buildings[0]), 300);   // antippen: zum Gegner schauen
   startFresh = false;
 });
 document.getElementById('startGo').addEventListener('click', closeStartMenu);

@@ -57,7 +57,7 @@ function borderOf(o) {
 // Grenze: dunkler Rand, blaue Linie, darauf weiße Striche
 function drawBorder(vis) {
   drawBorderLine(vis, borderEdges, 'rgba(10,20,50,0.55)', '#3d8bfd');
-  drawBorderLine(vis, foeBorderEdges, 'rgba(40,10,60,0.6)', FOE.color);   // Grenze des Gegners: lila
+  drawBorderLine(vis, foeBorderEdges, 'rgba(60,10,10,0.6)', FOE.color);   // Grenze des Gegners: rot
 }
 function drawBorderLine(vis, edges, dark, color) {
   if (!edges.length) return;

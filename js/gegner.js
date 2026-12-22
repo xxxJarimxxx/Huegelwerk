@@ -7,10 +7,31 @@
 // Der „Kopf“ der KI (dieser Teil) macht nur, was du auch machen kannst: Gebäude setzen, Wege bauen,
 // Flaggen auf lange Wege setzen, Geologen schicken und erschöpfte Bergwerke abreißen.
 
-const FOE = { name: 'Lilaland', color: '#a04fe0', dark: '#3d1660' };
+// Der Computergegner spielt in Rot (du in Blau). Er heißt nach einem berühmten Eroberer aus der Geschichte;
+// jede neue Karte zieht einen Namen aus der Liste (weitere Gegner später bekommen andere Namen: pickConqueror).
+const FOE = { name: 'Cäsar', fact: '', color: '#d63a2a', dark: '#5c1410' };
+const CONQUERORS = [
+  { name: 'Alexander', fact: 'Alexander der Große eroberte als junger König ein Reich von Griechenland bis nach Indien.' },
+  { name: 'Cäsar', fact: 'Julius Cäsar eroberte als römischer Feldherr ganz Gallien.' },
+  { name: 'Hannibal', fact: 'Hannibal zog mit Kriegselefanten über die Alpen.' },
+  { name: 'Dschingis Khan', fact: 'Dschingis Khan gründete das Mongolische Reich, das später das größte zusammenhängende Landreich der Geschichte wurde.' },
+  { name: 'Attila', fact: 'Attila führte die Hunnen bis nach Gallien und Italien.' },
+  { name: 'Napoleon', fact: 'Napoleon eroberte als Kaiser der Franzosen große Teile Europas.' },
+  { name: 'Saladin', fact: 'Saladin eroberte im Jahr 1187 Jerusalem.' },
+  { name: 'Kyros', fact: 'Kyros der Große gründete das Perserreich.' },
+];
+// Einen Eroberer auswählen, der noch nicht mitspielt (used: Namen, die schon vergeben sind)
+function pickConqueror(used = []) {
+  const free = CONQUERORS.filter(c => !used.includes(c.name));
+  return (free.length ? free : CONQUERORS)[Math.floor(Math.random() * (free.length || CONQUERORS.length))];
+}
+function setFoeName(name) {
+  const c = CONQUERORS.find(o => o.name === name) || pickConqueror();
+  FOE.name = c.name; FOE.fact = c.fact;
+}
 const AI = {
-  firstThink: 12,           // so viele Sekunden nach Spielbeginn fängt Lilaland an
-  attackFrom: 900,          // erst nach so vielen Sekunden (15 Minuten) greift Lilaland an
+  firstThink: 12,           // so viele Sekunden nach Spielbeginn fängt der Gegner an
+  attackFrom: 900,          // erst nach so vielen Sekunden (15 Minuten) greift der Gegner an
   attackGap: 150,           // danach höchstens alle so viele Sekunden ein Angriff
   think: 4,                 // alle so viele Sekunden überlegt die KI, was sie als Nächstes tut
   maxRoad: 22,              // längster Weg, den sie für ein neues Gebäude baut
@@ -31,7 +52,7 @@ const AI_GOALS = [
 ];
 
 let ai = null;                          // Zustand der KI: { timer, geoTimer, geoSent }
-let foeBorderEdges = [];                // lila Grenzlinie (rechnet militaer.js aus)
+let foeBorderEdges = [];                // rote Grenzlinie (rechnet militaer.js aus)
 let landOrder = 0;                      // Reihenfolge, in der Gebäude Land beansprucht haben
 let foeHello = '';                      // Begrüßung für eine neue Karte (wo wohnt der Gegner?)
 
@@ -73,7 +94,8 @@ function placeFoeHQ() {
   const dx = best[0] - hq.x, dy = best[1] - hq.y;
   const dir = Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx > 0 ? 'Osten' : 'Westen') : Math.abs(dy) > Math.abs(dx) * 1.5 ? (dy > 0 ? 'Süden' : 'Norden')
     : (dy > 0 ? 'Süd' : 'Nord') + (dx > 0 ? 'osten' : 'westen');
-  foeHello = `Im ${dir} wohnt ein Nachbar: ${FOE.name}. Er fängt genau wie du an – mit Trägern, Wegen und Lager. Wer baut schneller?`;
+  setFoeName(pickConqueror().name);
+  foeHello = `Im ${dir} wohnt dein Gegner ${FOE.name} (rot). ${FOE.fact} Er fängt genau wie du an – mit Trägern, Wegen und Lager. Wer baut schneller?`;
 }
 
 // ---------- Hilfen ----------
@@ -367,7 +389,7 @@ function foeSummaryHTML() {
   if (!realms[2]) return '';
   const mine = land.reduce((a, v) => a + (v === 1), 0), his = land.reduce((a, v) => a + (v === 2), 0);
   const r = withRealm(2, () => ({ n: buildings.length, s: soldierTotal(), c: [...carriers.values()].filter(c => !c.vacant).length }));
-  return `<p class="stock-note"><b style="color:${FOE.color}">${FOE.name}</b>: ${r.n} Gebäude, ${r.c} Träger, ${r.s} Soldaten · ` +
+  return `<p class="stock-note"><b style="color:#f07a68">${FOE.name}</b>: ${r.n} Gebäude, ${r.c} Träger, ${r.s} Soldaten · ` +
     `Land: du ${mine}, ${FOE.name} ${his} Felder</p>` +
     `<p class="stock-note"><b>Angreifen:</b> Tippe bei „Nur ansehen“ auf ein Militärgebäude von ${FOE.name}. Deine Militärgebäude ` +
     `in der Nähe (bis ${ATTACK_RANGE} Felder) schicken alle Soldaten bis auf einen. Höherer Rang = bessere Chancen.</p>`;

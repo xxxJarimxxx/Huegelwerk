@@ -214,7 +214,8 @@ function drawBuilding(b) {
   const fpx = px(fx, fy), fpy = py(fx, fy);
   ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(fpx, fpy); ctx.lineTo(fpx, fpy - 12); ctx.stroke();
-  ctx.fillStyle = b.owner === 2 ? FOE.color : '#c8281e'; ctx.beginPath(); ctx.moveTo(fpx, fpy - 12); ctx.lineTo(fpx + 8, fpy - 9.5); ctx.lineTo(fpx, fpy - 7); ctx.fill();
+  // Flagge in der Farbe des Reiches: du blau, Gegner rot
+  ctx.fillStyle = b.owner === 2 ? FOE.color : '#2f6fe0'; ctx.beginPath(); ctx.moveTo(fpx, fpy - 12); ctx.lineTo(fpx + 8, fpy - 9.5); ctx.lineTo(fpx, fpy - 7); ctx.fill();
   // Schatten (gemalte Bilder bringen ihren eigenen Boden mit)
   if (!D.img) {
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -244,7 +245,7 @@ function drawBuilding(b) {
     }
   }
   if (site) drawProgressBar(b, bx, by - h - roofH - 7, w);
-  if (b.owner === 2 && prog >= 1) {                                    // Gebäude des Gegners: lila Banner am Mast
+  if (b.owner === 2 && prog >= 1) {                                    // Gebäude des Gegners: rotes Banner am Mast
     const X = bx - w / 2 + 2, Y = by - h - roofH * 0.35, wave = Math.sin(performance.now() / 300 + b.id) * 1.2;
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.moveTo(X, Y + 6); ctx.lineTo(X, Y - 10); ctx.stroke();

@@ -5,7 +5,7 @@
 // Wird die Liste zu lang, wird jeder zweite Wert weggelassen und der Abstand verdoppelt.
 
 const STAT_EVERY = 20, STAT_MAX = 180;
-const STAT_COLORS = { 1: '#5b9bf5', 2: '#9a4fdc' };   // geprüft auf Farbschwäche; Lilaland zusätzlich gestrichelt
+const STAT_COLORS = { 1: '#5b9bf5', 2: '#e5533f' };   // du blau, Gegner rot – geprüft auf Farbschwäche; Gegner zusätzlich gestrichelt
 let made = { 1: {}, 2: {} };            // hergestellte Waren je Reich und Art (zählt produce)
 let history = [];                       // [Zeit, Einw.1, Sold.1, Land1, Waren1, Einw.2, Sold.2, Land2, Waren2, {je Ware 1}, {je Ware 2}]
 let statEvery = STAT_EVERY, nextStat = 0;
