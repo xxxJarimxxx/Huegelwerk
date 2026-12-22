@@ -7,7 +7,7 @@
 const STAT_EVERY = 20, STAT_MAX = 180;
 const STAT_COLORS = { 1: '#5b9bf5', 2: '#9a4fdc' };   // geprüft auf Farbschwäche; Lilaland zusätzlich gestrichelt
 let made = { 1: {}, 2: {} };            // hergestellte Waren je Reich und Art (zählt produce)
-let history = [];                       // [Zeit, Einw.1, Sold.1, Land1, Waren1, Einw.2, Sold.2, Land2, Waren2]
+let history = [];                       // [Zeit, Einw.1, Sold.1, Land1, Waren1, Einw.2, Sold.2, Land2, Waren2, {je Ware 1}, {je Ware 2}]
 let statEvery = STAT_EVERY, nextStat = 0;
 
 function resetStats() { made = { 1: {}, 2: {} }; history = []; statEvery = STAT_EVERY; nextStat = 0; }
@@ -17,10 +17,12 @@ function realmNumbers(o) {
   if (!r) return [null, null, null, null];
   return withRealm(r, () => [population(), soldierTotal(), land.reduce((a, v) => a + (v === r), 0), madeTotal(r)]);
 }
+// Ein Messpunkt: Zahlen beider Reiche plus die Zähler je Ware (für die Kurve einer einzelnen Ware)
+const statRow = () => [Math.round(playTime), ...realmNumbers(1), ...realmNumbers(2), { ...made[1] }, realms[2] ? { ...made[2] } : null];
 // Aus updateEconomy: zur rechten Zeit einen Messpunkt nehmen
 function recordStats() {
   if (playTime < nextStat) return;
-  history.push([Math.round(playTime), ...realmNumbers(1), ...realmNumbers(2)]);
+  history.push(statRow());
   if (history.length > STAT_MAX) { history = history.filter((_, k) => k % 2 === 0 || k === history.length - 1); statEvery *= 2; }
   nextStat = playTime + statEvery;
 }
@@ -33,24 +35,27 @@ const STAT_TABS = {
   land: { name: 'Land', title: 'Land (Felder)', col: 3 },
 };
 const statsDlg = document.getElementById('statsDlg'), statsBody = document.getElementById('statsBody');
-let statsTab = 'goods';
-function openStats() { recordNow(); renderStats(); statsDlg.showModal(); }
+let statsTab = 'goods', statsGood = null;            // statsGood: gerade angetippte einzelne Ware
+function openStats() { recordNow(); statsGood = null; renderStats(); statsDlg.showModal(); }
 function recordNow() {                                   // den aktuellen Stand als letzten Punkt dazunehmen
   const last = history[history.length - 1];
-  if (!last || playTime - last[0] >= 5) { history.push([Math.round(playTime), ...realmNumbers(1), ...realmNumbers(2)]); }
+  if (!last || playTime - last[0] >= 5) history.push(statRow());
 }
-// Reihe für ein Reich: [[Zeit, Wert], …]; bei Waren die Rate pro Minute zwischen zwei Messpunkten
-function series(tab, o) {
-  const c = STAT_TABS[tab].col + (o === 2 ? 4 : 0), out = [];
+// Reihe für ein Reich: [[Zeit, Wert], …]; bei Waren die Rate pro Minute zwischen zwei Messpunkten.
+// good: nur diese eine Ware (aus den Zählern je Ware; ältere Messpunkte ohne sie werden übersprungen)
+function series(tab, o, good) {
+  const c = good ? 9 + (o === 2 ? 1 : 0) : STAT_TABS[tab].col + (o === 2 ? 4 : 0), out = [];
+  const val = h => !good ? h[c] : h[c] ? h[c][good] || 0 : null;
   for (let k = 0; k < history.length; k++) {
     const h = history[k];
-    if (h[c] === null || h[c] === undefined) continue;
+    if (val(h) === null || val(h) === undefined) continue;
     if (!STAT_TABS[tab].rate) { out.push([h[0], h[c]]); continue; }
     if (!k) continue;
     let j = k - 1;                                        // über etwa eine Minute mitteln, sonst ist die Kurve zu zackig
     while (j > 0 && h[0] - history[j][0] < 60) j--;
+    while (good && j < k - 1 && !history[j][c]) j++;        // ältere Punkte ohne Zähler je Ware überspringen
     const p = history[j], dt = h[0] - p[0];
-    if (dt > 0 && p[c] !== null) out.push([h[0], Math.max(0, Math.round((h[c] - p[c]) / dt * 60 * 10) / 10)]);
+    if (dt > 0 && val(p) !== null && val(p) !== undefined) out.push([h[0], Math.max(0, Math.round((val(h) - val(p)) / dt * 60 * 10) / 10)]);
   }
   return out;
 }
@@ -59,13 +64,17 @@ const minLabel = s => `${Math.round(s / 60)} Min`;
 
 function renderStats() {
   for (const b of statsDlg.querySelectorAll('.dist-tabs button')) b.setAttribute('aria-selected', b.dataset.tab === statsTab);
-  const T = STAT_TABS[statsTab], s1 = series(statsTab, 1), s2 = series(statsTab, 2);
+  if (statsTab !== 'goods') statsGood = null;
+  const T = STAT_TABS[statsTab], g = statsGood, s1 = series(statsTab, 1, g), s2 = series(statsTab, 2, g);
   const now1 = s1.length ? s1[s1.length - 1][1] : null, now2 = s2.length ? s2[s2.length - 1][1] : null;
-  let html = `<p class="dist-help"><b>${T.title}</b> · Spielzeit ${minutesText(playTime)}</p>` +
+  const title = g ? `<i class="st-good" style="background:${GOODS[g].color}"></i>${GOODS[g].name} pro Minute` : T.title;
+  let html = (g ? `<button type="button" class="st-back" data-back="1">‹ Alle Waren</button>` : '') +
+    `<p class="dist-help"><b>${title}</b> · Spielzeit ${minutesText(playTime)}</p>` +
     `<div class="st-legend"><span><i class="st-key"></i>Du: <b>${fmt(now1)}</b></span>` +
     (realms[2] ? `<span><i class="st-key foe"></i>${FOE.name}: <b>${fmt(now2)}</b></span>` : '') + `</div>`;
-  html += s1.length >= 2 ? chartSVG(s1, s2) : '<p class="st-empty">Noch zu wenig Spielzeit – die Kurven erscheinen nach etwa einer Minute.</p>';
-  if (statsTab === 'goods') html += goodsTable();
+  html += s1.length >= 2 ? chartSVG(s1, s2) : `<p class="st-empty">${g ? 'Für diese Ware gibt es noch keinen Verlauf – er wird ab jetzt aufgezeichnet.' : 'Noch zu wenig Spielzeit – die Kurven erscheinen nach etwa einer Minute.'}</p>`;
+  if (g) html += `<p class="st-total">Insgesamt hergestellt: <b>Du ${fmt(made[1][g] || 0)}</b>` + (realms[2] ? ` · <b>${FOE.name} ${fmt(made[2][g] || 0)}</b>` : '') + '</p>';
+  else if (statsTab === 'goods') html += goodsTable();
   html += valuesTable(s1, s2);
   statsBody.innerHTML = html;
   const svg = statsBody.querySelector('svg');
@@ -125,15 +134,21 @@ function hookHover(svg, s1, s2) {
   svg.addEventListener('pointerdown', show); svg.addEventListener('pointermove', show);
   svg.addEventListener('pointerleave', hide);
 }
-// Waren-Reiter: was wurde insgesamt am meisten hergestellt?
+// Waren-Reiter: alle bisher hergestellten Waren, die meisten zuerst. Ein Tipp auf eine Ware zeigt ihre Kurve.
 function goodsTable() {
   const keys = [...new Set([...Object.keys(made[1]), ...Object.keys(made[2] || {})])]
-    .sort((a, b) => ((made[1][b] || 0) + (made[2][b] || 0)) - ((made[1][a] || 0) + (made[2][a] || 0))).slice(0, 8);
+    .sort((a, b) => ((made[1][b] || 0) + (made[2][b] || 0)) - ((made[1][a] || 0) + (made[2][a] || 0)));
   if (!keys.length) return '';
-  return `<table class="st-table"><caption>Insgesamt hergestellt</caption><thead><tr><th>Ware</th><th>Du</th>${realms[2] ? `<th>${FOE.name}</th>` : ''}</tr></thead><tbody>` +
-    keys.map(k => `<tr><td><i class="st-good" style="background:${GOODS[k].color}"></i>${GOODS[k].name}</td><td>${fmt(made[1][k] || 0)}</td>${realms[2] ? `<td>${fmt(made[2][k] || 0)}</td>` : ''}</tr>`).join('') +
+  return `<table class="st-table st-goods"><caption>Insgesamt hergestellt <small>– tippe auf eine Ware für ihre Kurve</small></caption><thead><tr><th>Ware</th><th>Du</th>${realms[2] ? `<th>${FOE.name}</th>` : ''}</tr></thead><tbody>` +
+    keys.map(k => `<tr data-good="${k}"><td><button type="button" class="st-goodbtn"><i class="st-good" style="background:${GOODS[k].color}"></i>${GOODS[k].name} <span aria-hidden="true">›</span></button></td><td>${fmt(made[1][k] || 0)}</td>${realms[2] ? `<td>${fmt(made[2][k] || 0)}</td>` : ''}</tr>`).join('') +
     `</tbody></table>`;
 }
+statsBody.addEventListener('click', e => {               // Ware antippen (ganze Zeile) oder zurück zu allen Waren
+  const row = e.target.closest('[data-good]'), back = e.target.closest('[data-back]');
+  if (!row && !back) return;
+  statsGood = row ? row.dataset.good : null;
+  renderStats(); statsBody.scrollTop = 0;
+});
 // Alle Werte als Tabelle (zum Nachlesen, auch ohne Farben) – höchstens 12 Zeilen, gleichmäßig verteilt
 function valuesTable(s1, s2) {
   if (!s1.length) return '';
@@ -142,7 +157,7 @@ function valuesTable(s1, s2) {
   return `<details class="st-more"><summary>Alle Werte als Tabelle</summary><table class="st-table"><thead><tr><th>Zeit</th><th>Du</th>${realms[2] ? `<th>${FOE.name}</th>` : ''}</tr></thead><tbody>` +
     pick.map(k => `<tr><td>${minLabel(s1[k][0])}</td><td>${fmt(s1[k][1])}</td>${realms[2] ? `<td>${fmt(at(s2, s1[k][0]))}</td>` : ''}</tr>`).join('') + `</tbody></table></details>`;
 }
-for (const b of statsDlg.querySelectorAll('.dist-tabs button')) b.addEventListener('click', () => { statsTab = b.dataset.tab; renderStats(); });
+for (const b of statsDlg.querySelectorAll('.dist-tabs button')) b.addEventListener('click', () => { statsTab = b.dataset.tab; statsGood = null; renderStats(); });
 document.getElementById('statsClose').addEventListener('click', () => statsDlg.close());
 document.getElementById('startStats').addEventListener('click', openStats);
 document.getElementById('endStatsBtn').addEventListener('click', openStats);
