@@ -82,6 +82,7 @@ function commitRoad() {
     roadDeg[draft[k - 1]]++; roadDeg[draft[k]]++;
   }
   rebuildNetwork();
+  if (ME === 1) sfx('road');
   toast(`Weg gebaut: ${draft.length - 1} Feld${draft.length - 1 === 1 ? '' : 'er'} lang`, true);
   draft = null; preview = null;
   computeSpots();

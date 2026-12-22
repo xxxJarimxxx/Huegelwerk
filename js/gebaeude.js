@@ -52,6 +52,7 @@ function demolish(id, quiet) {   // quiet: ohne Meldung (beim Abbrennen nach ein
   if (!b) { if (realmBuildings(2).some(f => f.id === id)) toast(`Das gehört ${FOE.name} – abreißen kannst du nur deine eigenen Gebäude`, false); return; }
   if (b.type === 'hq') { toast('Das Hauptlager kann nicht abgerissen werden', false); return; }
   buildings = buildings.filter(o => o.id !== id);
+  if (ME === 1 && !quiet) sfx('demolish');
   for (let i = 0; i < occupied.length; i++) if (occupied[i] === id) occupied[i] = 0;
   if (BUILDING_TYPES[b.type].military && !b.site) {
     for (const r of b.soldiers || []) sendSoldierHome(idx(...flagOf(b.x, b.y)), r);   // die Soldaten gehen ins Lager zurück
@@ -126,6 +127,7 @@ function placeBuilding(x, y, type) {
   flagOwner[idx(...flagOf(x, y))] = id;
   if (roadDeg[idx(...flagOf(x, y))]) rebuildNetwork();   // Eingang auf einem Weg = neue Flagge im Weg
   computeSpots();
+  if (ME === 1) sfx('place');
   if (site) toast(`Baustelle: ${T.name} – ${costText(T.cost)} werden geliefert`, true);
   else finishBuilding(b, true);
 }
@@ -135,6 +137,7 @@ function finishBuilding(b, quiet) {
   b.site = null;
   b.staffed = !(b.type in WORKER_TOOL);                  // Lager brauchen keinen Arbeiter
   hireWorker(b);
+  if (ME === 1 && !quiet) sfx('done');                  // kleine Fanfare: fertig!
   const T = BUILDING_TYPES[b.type];
   if (T.military) {                                     // Militärgebäude: die Grenze rückt nach außen
     const mine = () => land.reduce((a, v) => a + (v === ME), 0);

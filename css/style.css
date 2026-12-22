@@ -185,3 +185,7 @@ html.app #game,html.app .zoom,html.app .menu,html.app .info{position:absolute}
 .st-goodbtn span{opacity:.6;margin-left:4px}
 .st-back{background:#0003;color:var(--ink);min-height:36px;padding:4px 12px;margin-bottom:6px;box-shadow:none}
 .st-total{font-size:15px;margin:6px 0 0}
+.sound-btns{flex-direction:row}
+.sound-btns button{flex:1;padding:0 6px;white-space:nowrap}
+.start-btns .sound-btns .plain,.sound-btns .plain{font-size:16px}
+.sound-btns .plain[aria-pressed="false"]{opacity:.7}

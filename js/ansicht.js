@@ -10,6 +10,7 @@ let msgTimer = 0;
 let msgAt = null, ping = null;
 function toast(text, ok, at) {
   if (ME !== 1) return;                                         // Meldungen nur für dich, nicht für den Gegner
+  if (!ok && !text.startsWith('Achtung')) sfx('err', 1, 0, 0.4);   // kurzer tiefer Ton bei roten Meldungen
   msgAt = at === undefined || at === null ? null : typeof at === 'number' ? { x: P(at)[0], y: P(at)[1] } : { x: at.x, y: at.y };
   msgEl.textContent = text;
   if (msgAt) { const h = document.createElement('span'); h.className = 'msg-go'; h.textContent = '👆 Antippen: hinschauen'; msgEl.append(h); }

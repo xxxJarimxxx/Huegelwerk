@@ -75,6 +75,7 @@ function endGame(result) {
 }
 function showEnd() {
   const won = gameEnd === 'won';
+  sfx(won ? 'victory' : 'defeat');
   const mine = buildings.filter(b => !b.site);
   const stats = [
     ['Spielzeit', minutesText(playTime)],

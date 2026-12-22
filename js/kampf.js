@@ -150,6 +150,7 @@ function conquer(t, rank) {
     tell(att, `Erobert! ${name} gehört jetzt dir – verbinde die Flagge mit einem Weg, dann kommen mehr Soldaten`, true, t);
     tell(def, `${FOE.name} hat dein Gebäude „${name}“ erobert!`, false, t);
   }
+  if (att === 1) sfx('conquer');
   computeLand();
   withRealm(def, burnLostLand);                                     // was beim Verlierer jetzt auf fremdem Land steht
   withRealm(att, burnLostLand);
@@ -217,6 +218,7 @@ function aiAttack() {
   }
   if (!best) return false;
   const n = startAttack(best.t, best.n);
+  if (n) sfx('horn');
   if (n) tell(1, `Achtung! ${FOE.name} greift dein Gebäude „${BUILDING_TYPES[best.t.type].name}“ mit ${n} Soldat${n === 1 ? '' : 'en'} an!`, false, best.t);
   return n > 0;
 }
