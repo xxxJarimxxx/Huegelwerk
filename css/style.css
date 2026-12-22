@@ -154,3 +154,28 @@ html.app #game,html.app .zoom,html.app .menu,html.app .info{position:absolute}
 .prio button:disabled{opacity:.3;cursor:default}
 .dist .dlg-btns{margin-top:6px}
 @media (max-width:600px){.bar{gap:8px}.bar button{padding:0 10px}}
+/* Statistik (Abend 16) */
+.dlg.stats .dist-tabs button{font-size:14px;padding:0 4px}
+.st-legend{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 4px;font-size:15px}
+.st-key{display:inline-block;width:16px;height:0;border-top:3px solid #5b9bf5;vertical-align:middle;margin-right:5px}
+.st-key.foe{border-top:3px dashed #9a4fdc}
+.st-chart{position:relative;touch-action:none}
+.st-chart svg{width:100%;height:auto;display:block;overflow:visible}
+.st-grid{stroke:#ffffff1f;stroke-width:1}
+.st-ax{fill:var(--ink);opacity:.75;font-size:11px}
+.st-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.st-line.foe{stroke-dasharray:6 4}
+.st-dot{stroke:var(--wood);stroke-width:2}
+.st-name{fill:var(--ink);font-size:12px;font-weight:800}
+.st-cross{stroke:#fff8;stroke-width:1}
+.st-hover circle{stroke:var(--wood);stroke-width:2}
+.st-tip{position:absolute;top:0;background:#1d140c;border:1px solid #fff3;border-radius:6px;padding:4px 8px;font-size:13px;pointer-events:none;white-space:nowrap}
+.st-empty{opacity:.85;font-size:15px}
+.st-table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 4px}
+.st-table caption{text-align:left;font-weight:800;margin-bottom:2px}
+.st-table th{text-align:left;opacity:.8;font-weight:500}
+.st-table td,.st-table th{padding:3px 6px}
+.st-table td+td,.st-table th+th{text-align:right}
+.st-table tbody tr:nth-child(odd){background:#0002}
+.st-good{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;border:1px solid #0008}
+.st-more summary{cursor:pointer;font-size:14px;margin-top:6px}

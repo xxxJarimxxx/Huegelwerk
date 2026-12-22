@@ -150,7 +150,7 @@ function generateMap(seedIn) {
   buildings = []; occupied.fill(0); flagOwner.fill(0);
   roadEdges = new Set(); roadDeg.fill(0); draft = null; preview = null;
   carriers = new Map(); sections = new Map(); userFlag.fill(0); goods = []; netVersion++; geoPreview = -1;
-  realms[2] = null; ai = null; landOrder = 0; conquests = 0; playTime = 0; gameEnd = '';     // noch kein Gegner
+  realms[2] = null; ai = null; landOrder = 0; conquests = 0; playTime = 0; gameEnd = ''; resetStats();     // noch kein Gegner
   workers = []; reserved.clear(); crop.fill(0); cropGrowing.clear(); placeTrees(seed); placeRocks(seed);
   land.fill(1);                               // beim Suchen des Hauptlager-Platzes zählt noch die ganze Karte
   computeSpots();

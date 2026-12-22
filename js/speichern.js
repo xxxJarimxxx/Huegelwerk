@@ -27,7 +27,7 @@ function saveGame() {
     arr: { tree: packArr(tree), rock: packArr(rock), ore: packArr(ore), oreAmt: packArr(oreAmt), known: packArr(known),
       crop: packArr(crop), occupied: packArr(occupied), flagOwner: packArr(flagOwner), roadDeg: packArr(roadDeg), userFlag: packArr(userFlag) },
     growing: [...growing], cropGrowing: [...cropGrowing], reserved: [...reserved],
-    nextId, nextGoodId, nextWalkerId, nextAnimalId, animals, animalRespawn, landOrder, conquests, playTime, gameEnd,
+    nextId, nextGoodId, nextWalkerId, nextAnimalId, animals, animalRespawn, landOrder, conquests, playTime, gameEnd, stats: { made, history, statEvery, nextStat },
     ...realmSnapshot(),                                         // dein Reich
     foe: withRealm(2, realmSnapshot) || null, ai,               // das Reich des Computergegners und sein „Kopf“
     cam: { x: cam.x, y: cam.y, zoom: cam.zoom }
@@ -78,6 +78,8 @@ function loadGame() {
     nextId = data.nextId; nextGoodId = data.nextGoodId; nextWalkerId = data.nextWalkerId; nextAnimalId = data.nextAnimalId;
     animals = data.animals; animalRespawn = data.animalRespawn;
     playTime = data.playTime || 0; gameEnd = data.gameEnd || '';
+    resetStats();
+    if (data.stats) { made = data.stats.made; history = data.stats.history; statEvery = data.stats.statEvery; nextStat = data.stats.nextStat; }
     realmRestore(data);                                         // dein Reich
     netVersion++;
     if (data.v === SAVE_VERSION && data.foe) {                  // das Reich des Computergegners

@@ -114,6 +114,7 @@ function deliverGood(g, here) {
 const ownGoodsAt = b => { const fl = flagIdx(b); return goods.filter(g => g.from === b.id && g.node === fl).length; };
 function produce(b, type) {
   const fl = flagIdx(b);
+  made[ME][type] = (made[ME][type] || 0) + 1;                   // für die Statistik
   goods.push({ id: nextGoodId++, type, from: b.id, node: fl, dest: chooseDest(type, fl), to: null, taken: false, color: GOODS[type].color });
 }
 let dispatchTimer = 0;
@@ -249,6 +250,7 @@ function updateMine(b, T, dt) {
 // mit genau denselben Regeln (seine Träger laufen hier mit; deine bewegt die Spielschleife).
 function updateEconomy(dt) {
   playTime += dt;
+  recordStats();
   updateWorld(dt);
   realmEconomy(dt);
   if (realms[2] && realms[2].buildings.length) withRealm(2, () => {
