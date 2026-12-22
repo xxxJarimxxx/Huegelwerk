@@ -248,6 +248,7 @@ function updateMine(b, T, dt) {
 // Ein Spieltakt: erst die Welt (Tiere, Felder, Bäume), dann deine Wirtschaft, dann die des Gegners
 // mit genau denselben Regeln (seine Träger laufen hier mit; deine bewegt die Spielschleife).
 function updateEconomy(dt) {
+  playTime += dt;
   updateWorld(dt);
   realmEconomy(dt);
   if (realms[2] && realms[2].buildings.length) withRealm(2, () => {

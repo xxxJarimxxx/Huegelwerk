@@ -201,20 +201,6 @@ window.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (draft) { draft = null; preview = null; draw(); } else setTool(null);
 });
-// „Neue Karte“ fragt erst nach – ein versehentlicher Tipp soll nicht das ganze Spiel löschen.
-// Der Ja-Knopf reagiert erst nach einer halben Sekunde, damit ein Doppeltipp nicht durchrutscht.
-const newMapDlg = document.getElementById('newMapDlg');
-let newMapOpened = 0;
-document.getElementById('newMap').addEventListener('click', () => { newMapOpened = Date.now(); newMapDlg.showModal(); });
-document.getElementById('newMapNo').addEventListener('click', () => newMapDlg.close());
-document.getElementById('newMapYes').addEventListener('click', () => {
-  if (Date.now() - newMapOpened < 500) return;
-  newMapDlg.close();
-  generateMap(); hover = null; centerCamera(); updateStock(); draw();
-  if (foeHello) setTimeout(() => toast(foeHello, true), 600);
-  saveGame();                                           // der alte Spielstand wird ersetzt
-  toast('Neue Karte – viel Spaß!', true);
-});
 // iPhone-App vom Home-Bildschirm: volle Bildschirmhöhe nutzen (sonst bleibt unten ein Balken frei).
 // screen.width/height gelten auf dem iPhone immer fürs Hochformat, daher je nach Drehung tauschen.
 function fitApp() {

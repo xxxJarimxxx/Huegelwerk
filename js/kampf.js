@@ -154,7 +154,7 @@ function conquer(t, rank) {
   withRealm(def, burnLostLand);                                     // was beim Verlierer jetzt auf fremdem Land steht
   withRealm(att, burnLostLand);
   computeLand();
-  checkDefeat(def);
+  if (t.type === 'hq') endGame(def === 2 ? 'won' : 'lost');      // Spielziel: Hauptlager zerstört
 }
 // Gebäude und Wege des aktuellen Reiches, die nicht mehr auf eigenem Land liegen, verschwinden
 function burnLostLand() {
@@ -167,13 +167,6 @@ function burnLostLand() {
   const keys = new Set([...roadEdges].filter(k => land[Math.floor(k / N)] !== ME || land[k % N] !== ME));
   if (keys.size) removeRoad(keys, true);
 }
-function checkDefeat(o) {
-  const left = realmBuildings(o).some(b => b.type === 'hq' || (isMilitary(b) && !b.site));
-  if (left) return;
-  if (o === 2) tell(1, `Du hast ${FOE.name} besiegt! Das ganze Land gehört dir.`, true);
-  else tell(1, `${FOE.name} hat gewonnen – dir bleibt kein Land mehr. Starte eine neue Karte und versuch es noch einmal!`, false);
-}
-
 // ---------- Dein Angriff (Dialog) ----------
 const attackDlg = document.getElementById('attackDlg');
 let attackTarget = null, attackCount = 1;
