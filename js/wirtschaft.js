@@ -316,7 +316,7 @@ function updateStock() {
     Object.keys(GOODS).filter(k => !GOODS[k].tool && (['log', 'board', 'stone'].includes(k) || total[k])).map(row).join('') +
     `<div class="food"><span>Nahrung gesamt</span><b>${food}</b></div>` +
     (TOOLS.some(t => total[t]) ? `<h3>Werkzeuge</h3><div class="tools">${TOOLS.filter(t => total[t]).map(row).join('')}</div>` : '');
-  function row(k) { return `<div><span><i style="background:${GOODS[k].color}"></i>${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`; }
+  function row(k) { return `<div><span>${goodIconHTML(k)}${GOODS[k].name}</span><b>${total[k] || 0}</b></div>`; }
   function row2(k) { return `<span>${GOODS[k].name} ${total[k] || 0}</span>`; }
 }
 // Infotext zu einem Gebäude (bei Tipp im Modus „Nur ansehen“)

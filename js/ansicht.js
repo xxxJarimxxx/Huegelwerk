@@ -172,8 +172,7 @@ function draw() {
     if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
     list.forEach((g, k) => {
       const ox = -9 + (k % 4) * 4.5, oy = 2 - Math.floor(k / 4) * 4;
-      ctx.fillStyle = g.color; ctx.fillRect(px(x, y) + ox, py(x, y) + oy - 3.5, 4, 3.5);
-      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(px(x, y) + ox, py(x, y) + oy - 3.5, 4, 3.5);
+      drawGoodIcon(g.type, g.color, px(x, y) + ox + 2, py(x, y) + oy, 4, 3.5);
     });
   }
   // Gebäude und Träger von hinten nach vorne zeichnen

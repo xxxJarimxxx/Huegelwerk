@@ -67,7 +67,7 @@ function renderStats() {
   if (statsTab !== 'goods') statsGood = null;
   const T = STAT_TABS[statsTab], g = statsGood, s1 = series(statsTab, 1, g), s2 = series(statsTab, 2, g);
   const now1 = s1.length ? s1[s1.length - 1][1] : null, now2 = s2.length ? s2[s2.length - 1][1] : null;
-  const title = g ? `<i class="st-good" style="background:${GOODS[g].color}"></i>${GOODS[g].name} pro Minute` : T.title;
+  const title = g ? `${goodIconHTML(g, 'st-good')}${GOODS[g].name} pro Minute` : T.title;
   let html = (g ? `<button type="button" class="st-back" data-back="1">‹ Alle Waren</button>` : '') +
     `<p class="dist-help"><b>${title}</b> · Spielzeit ${minutesText(playTime)}</p>` +
     `<div class="st-legend"><span><i class="st-key"></i>Du: <b>${fmt(now1)}</b></span>` +
@@ -140,7 +140,7 @@ function goodsTable() {
     .sort((a, b) => ((made[1][b] || 0) + (made[2][b] || 0)) - ((made[1][a] || 0) + (made[2][a] || 0)));
   if (!keys.length) return '';
   return `<table class="st-table st-goods"><caption>Insgesamt hergestellt <small>– tippe auf eine Ware für ihre Kurve</small></caption><thead><tr><th>Ware</th><th>Du</th>${realms[2] ? `<th>${FOE.name}</th>` : ''}</tr></thead><tbody>` +
-    keys.map(k => `<tr data-good="${k}"><td><button type="button" class="st-goodbtn"><i class="st-good" style="background:${GOODS[k].color}"></i>${GOODS[k].name} <span aria-hidden="true">›</span></button></td><td>${fmt(made[1][k] || 0)}</td>${realms[2] ? `<td>${fmt(made[2][k] || 0)}</td>` : ''}</tr>`).join('') +
+    keys.map(k => `<tr data-good="${k}"><td><button type="button" class="st-goodbtn">${goodIconHTML(k, 'st-good')}${GOODS[k].name} <span aria-hidden="true">›</span></button></td><td>${fmt(made[1][k] || 0)}</td>${realms[2] ? `<td>${fmt(made[2][k] || 0)}</td>` : ''}</tr>`).join('') +
     `</tbody></table>`;
 }
 statsBody.addEventListener('click', e => {               // Ware antippen (ganze Zeile) oder zurück zu allen Waren

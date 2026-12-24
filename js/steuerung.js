@@ -165,7 +165,7 @@ const tools = [{ key: null, name: 'Nur ansehen', col: null }, { key: 'demolish',
 let menuGroup = 'wood';
 // Baukosten als kleine Zeichen: Brett = helles Rechteck, Stein = graue Kugel (wie auf der Baustelle)
 const costChips = cost => '<span class="cost">' + Object.keys(cost).map(k =>
-  `<span><em class="c-${k}" style="background:${GOODS[k].color}"></em>${cost[k]}</span>`).join('') + '</span>';
+  `<span>${hasGoodPic(k) ? goodIconHTML(k) : `<em class="c-${k}" style="background:${GOODS[k].color}"></em>`}${cost[k]}</span>`).join('') + '</span>';
 const toolButton = t => {
   const cost = t.key && BUILDING_TYPES[t.key] && BUILDING_TYPES[t.key].cost;
   const label = cost ? ` aria-label="${t.name}, ${SIZE_NAMES[t.size]}, kostet ${costText(cost)}" title="Kosten: ${costText(cost)}"` : '';

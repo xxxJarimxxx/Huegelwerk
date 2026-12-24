@@ -189,3 +189,6 @@ html.app #game,html.app .zoom,html.app .menu,html.app .info{position:absolute}
 .sound-btns button{flex:1;padding:0 6px;white-space:nowrap}
 .start-btns .sound-btns .plain,.sound-btns .plain{font-size:16px}
 .sound-btns .plain[aria-pressed="false"]{opacity:.7}
+/* Warenbilder (bilder/waren) in Lager, Baukosten und Statistik */
+.gicon{display:inline-block;width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-right:4px;border:0}
+.gicon.st-good{width:22px;height:22px;border:0;border-radius:0}

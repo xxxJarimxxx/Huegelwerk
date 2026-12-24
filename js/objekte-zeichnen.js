@@ -107,7 +107,7 @@ function drawTree(i, X, Y) {
 const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a', fisher: '#3a6ea5', hunter: '#55602a' };
 function drawWorker(wk, X, Y) {
   const moving = !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
-  const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { color: GOODS[wk.carry].color } : null };
+  const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { type: wk.carry, color: GOODS[wk.carry].color } : null };
   drawCarrier(fake, X, Y, wk.shirt || SHIRTS[wk.kind]);
   if (wk.state === 'build') {                                          // Hammer schwingen
     const a = Math.sin(wk.phase) * 0.9 - 0.4;
@@ -169,8 +169,7 @@ function drawCarrier(c, X, Y, shirt) {
   ctx.fillStyle = shirt || '#2f5d9e'; ctx.fillRect(X - 2.2, Y - 8.5 - bob, 4.4, 5);   // Kittel
   ctx.fillStyle = '#f0c9a0'; ctx.beginPath(); ctx.arc(X, Y - 10.3 - bob, 1.9, 0, Math.PI * 2); ctx.fill();   // Kopf
   if (c.good) {                                                                        // Ware auf dem Kopf
-    ctx.fillStyle = c.good.color; ctx.fillRect(X - 2.5, Y - 16 - bob, 5, 3.8);
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(X - 2.5, Y - 16 - bob, 5, 3.8);
+    drawGoodIcon(c.good.type, c.good.color, X, Y - 12.2 - bob, 5, 3.8);
   }
 }
 // Esel (Abend 12): graubraun, lange Ohren, trägt eine Ware als Packen auf dem Rücken
@@ -189,8 +188,7 @@ function drawDonkey(X, Y, dir, good, phase, moving) {
   ctx.strokeStyle = '#4a4038'; ctx.lineWidth = 0.8;                    // Schwanz
   ctx.beginPath(); ctx.moveTo(X - dir * 4.5, Y - 5.5 - bob); ctx.lineTo(X - dir * 6, Y - 3 - bob); ctx.stroke();
   if (good) {                                                          // Packen auf dem Rücken
-    ctx.fillStyle = good.color; ctx.fillRect(X - 2.8, Y - 10.4 - bob, 5.6, 3.6);
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.6; ctx.strokeRect(X - 2.8, Y - 10.4 - bob, 5.6, 3.6);
+    drawGoodIcon(good.type, good.color, X, Y - 6.8 - bob, 5.6, 3.6);
   }
 }
 // Stau-Warnschild: gelbes Dreieck mit Ausrufezeichen, pulsiert leicht
@@ -279,6 +277,7 @@ function drawMaterial(b, X, Y) {
   let k = 0;
   for (const type of ['board', 'stone']) for (let n = 0; n < (b.site.have[type] || 0); n++, k++) {
     const x = X - (k % 3) * 5, y = Y - Math.floor(k / 3) * 3;
+    if (goodImg[type]) { drawGoodIcon(type, null, x, y, 4.5, 3.5); continue; }
     ctx.fillStyle = GOODS[type].color; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 0.6;
     if (type === 'stone') { ctx.beginPath(); ctx.arc(x, y - 1.5, 2.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     else { ctx.fillRect(x - 2.4, y - 3, 4.8, 2.2); ctx.strokeRect(x - 2.4, y - 3, 4.8, 2.2); }
@@ -350,7 +349,7 @@ function drawHouseExtras(b, T, bx, by, w, h, roofH, painted) {
     const t = WORKER_TOOL[b.type], X = bx + w / 2, Y = by - h - roofH - 4;
     ctx.fillStyle = '#fff8e8'; ctx.strokeStyle = '#7a1e14'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(X, Y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (t) { ctx.fillStyle = GOODS[t].color; ctx.fillRect(X - 3.5, Y - 3.5, 7, 7); ctx.strokeStyle = '#0008'; ctx.lineWidth = 1; ctx.strokeRect(X - 3.5, Y - 3.5, 7, 7); }
+    if (t) drawGoodIcon(t, null, X, Y + (goodImg[t] ? 4.5 : 3.5), goodImg[t] ? 5.8 : 7, goodImg[t] ? 5.8 : 7);   // das fehlende Werkzeug
     else { ctx.fillStyle = '#7a1e14'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', X, Y + 3.5); }
   }
   if (b.type === 'hq' && !painted) {                                   // Wimpel auf dem Hauptlager (das Bild hat eine Wetterfahne)
