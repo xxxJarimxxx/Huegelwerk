@@ -122,7 +122,7 @@ function drawWater(x0, x1, y0, y1) {
 }
 
 // ---------- Wiese: Gras, Blumen, Büsche ----------
-let meadowFor = null, meadowKind = null;      // je Punkt: 0 nichts, 1 Wiese, 2 Steppe (neu berechnet für jede Karte)
+let meadowFor = null, meadowKind = null;      // je Punkt: 0 nichts, 1 Wiese, 2 Steppe, 3–7 rundum Sumpf/Wüste/Berg/Schnee/Strand
 function meadowMap() {
   if (meadowFor === heights) return meadowKind;
   meadowFor = heights; meadowKind = new Uint8Array(MAP_W * MAP_H);
@@ -131,6 +131,7 @@ function meadowMap() {
     const around = trisAround(...P(i));
     if (around.length === 6 && around.every(t => t === MEADOW)) meadowKind[i] = 1;
     else if (around.length === 6 && around.every(t => t === MEADOW || t === STEPPE)) meadowKind[i] = 2;
+    else if (around.length === 6 && around[0] > STEPPE && around.every(t => t === around[0])) meadowKind[i] = around[0];   // Sumpf, Wüste, Berg, Schnee, Strand
   }
   return meadowKind;
 }
@@ -139,7 +140,7 @@ function drawMeadow(x0, x1, y0, y1) {
   const kind = meadowMap(), t = animNow(), few = cam.zoom < 1 || lowDetail;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y), k = kind[i];
-    if (!k || tree[i] > 0 || rock[i] > 0 || occupied[i] || roadDeg[i] || crop[i] > 0 || flagOwner[i]) continue;
+    if (!k || k > 2 || tree[i] > 0 || rock[i] > 0 || occupied[i] || roadDeg[i] || crop[i] > 0 || flagOwner[i]) continue;
     const X = px(x, y), Y = py(x, y);
     for (let n = 0; n < (few ? 1 : 3); n++) {                       // bis zu drei Kleinigkeiten je Punkt
       const r = hash01(i, n + 3), ox = (hash01(i, n + 10) - 0.5) * TW * 0.8, oy = (hash01(i, n + 20) - 0.5) * TH * 0.7;
@@ -147,6 +148,137 @@ function drawMeadow(x0, x1, y0, y1) {
       if (r < (k === 1 ? 0.5 : 0.35)) putSprite(SPRITES.tuft[k - 1][Math.floor(r * 6) % 3][swayIdx(sway)], X + ox, Y + oy);
       else if (r < (k === 1 ? 0.6 : 0.38)) putSprite(SPRITES.flowers[(i + n) % 5][swayIdx(sway)], X + ox, Y + oy);
       else if (r > 0.975 && !few) putSprite(SPRITES.bush[(i + n) % 3 === 0 ? 1 : 0][Math.max(0, Math.min(2, Math.round(sway + 1)))], X + ox, Y + oy);
+    }
+  }
+}
+
+// ---------- Sumpf, Wüste, Bergland, Schnee, Strand: kleine Details ----------
+// Wie bei der Wiese: Schilf und Seerosen im Sumpf, trockene Büsche in der Wüste, Kiesel und Bergblumen
+// im Bergland, glitzernder Schnee, Muscheln und Strandgras am Strand. Die Plätze werden einmal je Karte
+// ausgerechnet; Seerosen nur dort, wo im Bild wirklich ein Wasserloch ist.
+const DETAIL = (() => {
+  const reed = SWAYS.map(sw => sprite(12, 14, 6, 13, (g, X, Y) => {
+    for (const [dx, h, head] of [[-2.2, 8, 0], [-0.8, 11, 1], [0.6, 9.5, 0], [2, 12, 1], [3.2, 7.5, 0]]) {
+      const tx = X + dx + sw * h * 0.12;
+      g.strokeStyle = '#3f6b2a'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(X + dx * 0.6, Y); g.quadraticCurveTo(X + dx, Y - h * 0.5, tx, Y - h); g.stroke();
+      if (head) { g.strokeStyle = '#6b4424'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(tx - sw * 0.2, Y - h + 3.2); g.lineTo(tx, Y - h + 0.6); g.stroke(); }
+    }
+    g.strokeStyle = '#7fae4a'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X - 3, Y - 4, X - 4.5 + sw, Y - 6); g.stroke();
+  }));
+  const lily = flower => sprite(9, 5, 4.5, 2.5, (g, X, Y) => {
+    g.fillStyle = '#3d7a34'; g.beginPath(); g.ellipse(X, Y, 3.2, 1.6, 0, 0.35, Math.PI * 2 - 0.1); g.lineTo(X, Y); g.fill();
+    g.fillStyle = '#6aa84c'; g.beginPath(); g.ellipse(X - 0.6, Y - 0.4, 1.5, 0.6, 0, 0, Math.PI * 2); g.fill();
+    if (flower) { g.fillStyle = '#f7c6dc'; g.beginPath(); g.arc(X + 1, Y - 0.9, 1, 0, Math.PI * 2); g.fill(); g.fillStyle = '#f2df5a'; g.beginPath(); g.arc(X + 1, Y - 1, 0.35, 0, Math.PI * 2); g.fill(); }
+  });
+  const pebbles = (cols, n) => sprite(12, 5, 6, 3.5, (g, X, Y) => {
+    for (let k = 0; k < n; k++) {
+      const x = X + (k - (n - 1) / 2) * 2.6 + (k % 2) * 0.6, y = Y - (k % 2) * 0.8, r = 1.1 + (k % 3) * 0.35;
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(x + 0.4, y + 0.4, r * 1.2, r * 0.7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = cols[k % cols.length]; g.beginPath(); g.ellipse(x, y, r * 1.15, r * 0.75, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.ellipse(x - r * 0.35, y - r * 0.3, r * 0.4, r * 0.25, 0, 0, Math.PI * 2); g.fill();
+    }
+  });
+  const dryBush = [-0.3, 0, 0.3].map(sw => sprite(12, 9, 6, 8, (g, X, Y) => {
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(X + 1, Y + 0.3, 4.5, 1.3, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#7a5a34'; g.lineWidth = 0.6; g.beginPath();
+    for (let k = 0; k < 7; k++) { const a = -Math.PI * (0.12 + k * 0.12); g.moveTo(X, Y); g.lineTo(X + Math.cos(a) * 4.5 + sw, Y + Math.sin(a) * 5.5); }
+    g.stroke();
+    g.fillStyle = '#9b9a55'; for (let k = 0; k < 6; k++) { const a = -Math.PI * (0.15 + k * 0.14); g.beginPath(); g.arc(X + Math.cos(a) * 4 + sw, Y + Math.sin(a) * 5, 0.8, 0, Math.PI * 2); g.fill(); }
+  }));
+  const alpine = col => SWAYS.map(sw => sprite(8, 6, 4, 5, (g, X, Y) => {
+    for (const dx of [-1.6, 0.4, 1.8]) {
+      const h = 2.6 + Math.abs(dx) * 0.4, tx = X + dx + sw * 0.5;
+      g.strokeStyle = '#4a7a3a'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(X + dx * 0.6, Y); g.lineTo(tx, Y - h); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.arc(tx, Y - h, 0.9, 0, Math.PI * 2); g.fill();
+    }
+  }));
+  const snowStone = sprite(10, 6, 5, 4.5, (g, X, Y) => {
+    g.fillStyle = 'rgba(80,100,140,0.25)'; g.beginPath(); g.ellipse(X + 0.8, Y + 0.3, 4, 1.2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8f8a84'; g.beginPath(); g.ellipse(X, Y - 1.2, 3.2, 2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fbfdff'; g.beginPath(); g.ellipse(X - 0.3, Y - 2.4, 2.7, 1.2, 0, 0, Math.PI * 2); g.fill();
+  });
+  const twinkle = sprite(6, 6, 3, 3, (g, X, Y) => {
+    g.fillStyle = '#ffffff'; g.beginPath();
+    g.moveTo(X, Y - 2.6); g.lineTo(X + 0.45, Y - 0.45); g.lineTo(X + 2.6, Y); g.lineTo(X + 0.45, Y + 0.45);
+    g.lineTo(X, Y + 2.6); g.lineTo(X - 0.45, Y + 0.45); g.lineTo(X - 2.6, Y); g.lineTo(X - 0.45, Y - 0.45); g.closePath(); g.fill();
+  });
+  const shell = (c1, c2) => sprite(6, 5, 3, 4, (g, X, Y) => {
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(X + 0.4, Y + 0.2, 2.2, 0.8, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = c1; g.beginPath(); g.moveTo(X, Y); g.arc(X, Y, 2.2, Math.PI * 1.1, Math.PI * 1.9); g.closePath(); g.fill();
+    g.strokeStyle = c2; g.lineWidth = 0.35; g.beginPath();
+    for (const a of [1.25, 1.42, 1.58, 1.75]) { g.moveTo(X, Y); g.lineTo(X + Math.cos(a * Math.PI) * 2, Y + Math.sin(a * Math.PI) * 2); }
+    g.stroke();
+  });
+  const driftwood = sprite(12, 4, 6, 2.5, (g, X, Y) => {
+    g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(X - 4, Y + 0.6); g.lineTo(X + 4, Y + 0.2); g.stroke();
+    g.strokeStyle = '#a08a6a'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(X - 4.2, Y); g.quadraticCurveTo(X, Y - 1, X + 4, Y - 0.3); g.moveTo(X + 1.5, Y - 0.6); g.lineTo(X + 3, Y - 2); g.stroke();
+    g.strokeStyle = '#d4c3a2'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(X - 3.5, Y - 0.4); g.quadraticCurveTo(X, Y - 1.3, X + 3.5, Y - 0.7); g.stroke();
+  });
+  const grassCol = (c1, c2, hgt) => SWAYS.map(sw => sprite(12, hgt + 2, 6, hgt + 1, (g, X, Y) => {
+    g.lineWidth = 0.7; g.strokeStyle = c1; g.beginPath();
+    for (const dx of [-2, -0.7, 0.7, 2]) { g.moveTo(X + dx * 0.4, Y); g.quadraticCurveTo(X + dx, Y - hgt * 0.6, X + dx * 1.5 + sw * 1.2, Y - hgt + Math.abs(dx) * 0.5); }
+    g.stroke(); g.strokeStyle = c2; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + 0.3, Y - hgt * 0.6, X + 0.6 + sw * 1.3, Y - hgt * 1.05); g.stroke();
+  }));
+  return {
+    reed, lily: [lily(false), lily(true)], swampGrass: grassCol('#2e5a26', '#6f9a3c', 5),
+    dryBush, desertStones: pebbles(['#c99a63', '#b5824e', '#ddb47e'], 2),
+    stones: [pebbles(['#8d8984', '#a39f98', '#77736e'], 3), pebbles(['#9a958e', '#7f7b75'], 2)],
+    alpine: [alpine('#4f7ae0'), alpine('#f4f4ee'), alpine('#e6c63a')], rockGrass: grassCol('#7b7f52', '#a9a873', 4),
+    snowStone, twinkle,
+    shells: [shell('#fbf3ea', '#c9b6a0'), shell('#f6c9c0', '#c9897e'), shell('#f2e2b8', '#bca170')],
+    driftwood, beachGrass: grassCol('#8aa04a', '#c9d27a', 6.5), beachStones: pebbles(['#b8ae9c', '#d6ccb8', '#9c9282'], 3)
+  };
+})();
+let detailFor = null, detailSpots = null;
+function prepareDetails() {
+  if (detailFor === heights) return;
+  detailFor = heights; detailSpots = [];
+  const kind = meadowMap();
+  for (let y = 0; y < MAP_H; y++) {
+    const row = [];
+    for (let x = 0; x < MAP_W; x++) {
+      const i = idx(x, y), k = kind[i];
+      if (k < 3) continue;
+      for (let n = 0; n < 3; n++) {
+        const r = hash01(i, n + 3), X = px(x, y) + (hash01(i, n + 10) - 0.5) * TW * 0.8, Y = py(x, y) + (hash01(i, n + 20) - 0.5) * TH * 0.7;
+        let what = null;
+        if (k === SWAMP) {
+          const look = groundLook(SWAMP, Math.floor(X), Math.floor(Y)), wet = look && look.mix === SWAMP_POOL && look.f > 0.8;
+          if (wet) what = r < 0.45 ? ['lily', r < 0.12 ? 1 : 0] : null;          // Seerosen auf dem Wasserloch
+          else what = r < 0.38 ? ['reed'] : r < 0.7 ? ['swampGrass'] : null;
+        } else if (k === DESERT) what = r < 0.16 ? ['dryBush'] : r < 0.3 ? ['desertStones'] : r < 0.4 ? ['tuftDry'] : null;
+        else if (k === MOUNTAIN) what = r < 0.2 ? ['stones', r < 0.1 ? 0 : 1] : r < 0.34 ? ['rockGrass'] : r < 0.4 ? ['alpine', Math.floor(r * 50) % 3] : null;
+        else if (k === SNOW) what = r < 0.1 ? ['snowStone'] : r < 0.45 ? ['twinkle'] : null;
+        else if (k === BEACH) what = r < 0.12 ? ['shells', Math.floor(r * 100) % 3] : r < 0.22 ? ['beachGrass'] : r < 0.3 ? ['beachStones'] : r < 0.33 ? ['driftwood'] : null;
+        if (what) row.push({ x, i, X, Y, what: what[0], v: what[1] || 0, ph: hash01(i, n + 40) * 20, n });
+      }
+    }
+    detailSpots.push(row);
+  }
+}
+function drawDetails(x0, x1, y0, y1) {
+  if (cam.zoom < 0.7) return;
+  prepareDetails();
+  const t = animNow(), few = cam.zoom < 1 || lowDetail;
+  for (let y = y0; y <= y1; y++) for (const d of detailSpots[y]) {
+    const i = d.i;
+    if (d.x < x0 || d.x > x1 || (few && d.n > 0)) continue;
+    if (tree[i] > 0 || rock[i] > 0 || occupied[i] || roadDeg[i] || crop[i] > 0 || flagOwner[i] || known[i]) continue;
+    const sway = swayIdx(Math.sin(t * 1.4 + d.ph) * 0.9);
+    switch (d.what) {
+      case 'reed': putSprite(DETAIL.reed[sway], d.X, d.Y); break;
+      case 'swampGrass': case 'rockGrass': case 'beachGrass': putSprite(DETAIL[d.what][sway], d.X, d.Y); break;
+      case 'tuftDry': putSprite(SPRITES.tuft[1][0][sway], d.X, d.Y); break;
+      case 'lily': putSprite(DETAIL.lily[d.v], d.X, d.Y + Math.sin(t * 0.8 + d.ph) * 0.3); break;   // schaukelt leicht
+      case 'dryBush': putSprite(DETAIL.dryBush[Math.max(0, Math.min(2, Math.round(Math.sin(t + d.ph) + 1)))], d.X, d.Y); break;
+      case 'alpine': putSprite(DETAIL.alpine[d.v][sway], d.X, d.Y); break;
+      case 'stones': case 'shells': putSprite(DETAIL[d.what][d.v], d.X, d.Y); break;
+      case 'twinkle': {                                              // der Schnee glitzert mal hier, mal da
+        const a = Math.sin(t * 2.2 + d.ph * 3);
+        if (a > 0.6) { ctx.globalAlpha = (a - 0.6) * 2.2; putSprite(DETAIL.twinkle, d.X, d.Y); ctx.globalAlpha = 1; }
+        break;
+      }
+      default: putSprite(DETAIL[d.what], d.X, d.Y);
     }
   }
 }
@@ -287,7 +419,7 @@ function drawRoads(roads, mains, vis) {
   for (const r of roads) for (const k of r) {
     const a = Math.floor(k / N), b = k % N;
     if (!vis(a) && !vis(b)) continue;
-    if (mk[a] === 0 && mk[b] === 0) continue;                       // nur wo Wiese ist
+    if (!(mk[a] === 1 || mk[a] === 2 || mk[b] === 1 || mk[b] === 2)) continue;   // nur wo Wiese ist
     const pts = edgePts(k);
     for (let n = 0; n < 2; n++) {
       const h = hash01(k % 1000003, n + 30);
@@ -299,11 +431,13 @@ function drawRoads(roads, mains, vis) {
     }
   }
 }
-// Wo eine Hauptstraße in einen Feldweg übergeht, liegen die Pflastersteine erst dicht, dann immer lockerer
+// Wo eine Hauptstraße in einen Feldweg übergeht, läuft das Pflaster über das ganze nächste Wegstück aus:
+// erst ein Band aus Pflaster, das immer schmaler und blasser wird, darüber einzelne Steine, die immer lockerer liegen
 function drawCobbleFade(roads, mains, vis) {
   const mainSet = new Set(mains), isRoad = k => roads.some(r => r.has ? r.has(k) : r.includes(k));
   const ends = new Set();
   for (const k of mains) { ends.add(Math.floor(k / N)); ends.add(k % N); }
+  const steps = 7, reach = 0.95;                                    // wie weit das Pflaster ausläuft (Anteil des Wegstücks)
   for (const v of ends) {
     if (!vis(v)) continue;
     const [x, y] = P(v), o = (y & 1) ? 0 : -1;
@@ -311,17 +445,33 @@ function drawCobbleFade(roads, mains, vis) {
       if (!inMap(a, b)) continue;
       const w = idx(a, b), k = Math.min(v, w) * N + Math.max(v, w);
       if (mainSet.has(k) || !isRoad(k)) continue;
-      // Feldweg an einer Hauptstraße: Steine auslaufen lassen (feste Plätze, damit nichts springt)
-      const pts = edgePts(k), from = v;
-      for (let j = 0; j < 16; j++) {
-        const s = 0.03 + j * 0.035, keep = 1 - s / 0.58;            // nach etwa der Hälfte keine Steine mehr
-        if (hash01(k % 1000003, j + 60) > keep) continue;
-        const [X, Y] = edgePointAt(k, from, s);
-        const side = (hash01(k % 1000003, j + 80) - 0.5) * 5 * (0.4 + keep * 0.6);
-        const i0 = Math.min(7, Math.floor((Math.floor(k / N) === from ? s : 1 - s) * 8));
-        const dx = pts[i0 + 1][0] - pts[i0][0], dy = pts[i0 + 1][1] - pts[i0][1], len = Math.hypot(dx, dy) || 1;
+      // 1) Pflasterband: in Stufen immer schmaler und durchsichtiger
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let j = 0; j < steps; j++) {
+        const s0 = j / steps * reach * 0.75, s1 = Math.min(reach, s0 + reach * 0.75 / steps + 0.04), f = 1 - j / steps;
+        ctx.beginPath();
+        for (let s = s0, first = true; s <= s1 + 1e-6; s += (s1 - s0) / 3, first = false) {
+          const [X, Y] = edgePointAt(k, v, s);
+          if (first) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+        ctx.strokeStyle = '#7d705e'; ctx.globalAlpha = 0.6 * f * f * f; ctx.lineWidth = 4.5 + 5 * f; ctx.stroke();   // Randsteine verlieren sich
+        ctx.strokeStyle = roadPatterns.cobble; ctx.globalAlpha = 0.8 * f * f; ctx.lineWidth = 3 + 4.2 * f; ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // 2) einzelne Steine, halb im Erdreich, immer seltener (feste Plätze, damit nichts springt)
+      const h = k % 1000003;
+      for (let j = 0; j < 22; j++) {
+        const s = 0.08 + j * 0.04;
+        if (s > reach) break;
+        const keep = 1 - s / reach;
+        if (hash01(h, j + 60) > keep * 0.9) continue;
+        const [X, Y] = edgePointAt(k, v, s), [X2, Y2] = edgePointAt(k, v, Math.min(1, s + 0.02));
+        const dx = X2 - X, dy = Y2 - Y, len = Math.hypot(dx, dy) || 1;
+        const side = (hash01(h, j + 80) - 0.5) * 5.5;
+        ctx.globalAlpha = 0.55 + 0.4 * keep;
         putSprite(STONES[j % 3], X - dy / len * side, Y + dx / len * side);
       }
+      ctx.globalAlpha = 1;
     }
   }
 }

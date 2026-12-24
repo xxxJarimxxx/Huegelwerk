@@ -96,6 +96,7 @@ function draw() {
 
   drawWater(x0, x1, y0, y1);                                        // Wellen, Schaum am Ufer, Glitzern
   drawMeadow(x0, x1, y0, y1);                                       // Gras, Blumen, Büsche
+  drawDetails(x0, x1, y0, y1);                                       // Schilf, Muscheln, Kiesel, Glitzern …
   // Getreidefelder flach auf dem Boden: jung grün, reif goldgelb, mit Furchen
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);

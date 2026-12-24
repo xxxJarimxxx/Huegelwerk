@@ -43,9 +43,9 @@ const TERRAIN = [
   { name: 'Wasser',   col: '#3a7cbf', grain: 0.05, build: false, walk: false, mine: false },
   { name: 'Wiese',    col: '#5ea03e', grain: 0.13, build: true,  walk: true,  mine: false },
   { name: 'Steppe',   col: '#a6a65a', grain: 0.15, build: true,  walk: true,  mine: false },
-  { name: 'Sumpf',    col: '#4d6a47', grain: 0.22, build: false, walk: true,  mine: false },
+  { name: 'Sumpf',    col: '#4d6a47', grain: 0.1,  build: false, walk: true,  mine: false },
   { name: 'Wüste',    col: '#e3b06a', grain: 0.08, build: false, walk: true,  mine: false },
-  { name: 'Bergland', col: '#8a8178', grain: 0.24, build: false, walk: true,  mine: true  },
+  { name: 'Bergland', col: '#8a8178', grain: 0.13, build: false, walk: true,  mine: true  },
   { name: 'Schnee',   col: '#eeece8', grain: 0.05, build: false, walk: false, mine: false },
   { name: 'Strand',   col: '#d3bf82', grain: 0.10, build: true,  walk: true,  mine: false }
 ];

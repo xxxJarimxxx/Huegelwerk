@@ -27,6 +27,46 @@ const WOBBLE = new Float32Array(256 * 256);
   }
 }
 
+// Weiches Rauschen an einer Stelle, Maßstab als Zweierpotenz (sh = 1: fein … 4: sehr grob)
+const wob = (xx, yy, sh, ox = 0, oy = 0) => WOBBLE[(((yy >> sh) + oy) & 255) * 256 + (((xx >> sh) + ox) & 255)];
+// Eigene gemalte Oberfläche je Geländeart. Rückgabe: k (heller/dunkler) und
+// entweder tint (Farbe verschieben) oder mix + f (zu einer Farbe hin mischen); null = wie bisher
+const SWAMP_POOL = [52, 78, 74], SWAMP_MUD = [74, 70, 46], SNOW_SHADE = [196, 210, 232];
+function groundLook(t, xx, yy) {
+  if (t === SWAMP) {                                               // Sumpf: dunkle Wasserlöcher, Schlamm, Moospolster
+    const pool = wob(xx, yy, 2, 17, 5) + 0.55 * wob(xx, yy, 1, 3, 41);
+    if (pool > 0.2) {
+      const edge = pool < 0.26;                                    // dunkler Rand ums Wasserloch
+      const glint = !edge && wob(xx, yy, 1, 90, 7) > 0.33 ? 1.18 : 1;   // ein paar helle Spiegelungen
+      return { k: (edge ? 0.78 : 0.95) * glint, mix: SWAMP_POOL, f: edge ? 0.55 : 0.9 };
+    }
+    if (pool > 0.08) return { k: 0.96, mix: SWAMP_MUD, f: (pool - 0.08) * 3.5 };   // nasser Schlamm um die Löcher
+    const moss = wob(xx, yy, 3, 51, 9);
+    return { k: 1, tint: [moss * -14, moss * 22, moss * -10] };
+  }
+  if (t === DESERT) {                                              // Wüste: vom Wind gezeichnete Sandrippeln, Dünenschatten
+    const ripple = Math.sin(xx * 0.3 + yy * 0.95 + wob(xx, yy, 3, 7, 3) * 30 + wob(xx, yy, 2, 19, 4) * 8) * (0.5 + wob(xx, yy, 4, 3, 90));
+    const dune = wob(xx, yy, 4, 33, 61);
+    return { k: 1 + ripple * 0.045 + dune * 0.22, tint: [dune * 16, dune * 4, dune * -10] };
+  }
+  if (t === MOUNTAIN) {                                            // Bergland: Gesteinsflächen, feine Risse, helle Körner
+    const slab = wob(xx, yy, 3, 11, 23), crack = Math.abs(wob(xx, yy, 1, 71, 13) + slab * 0.2);
+    const k = (crack < 0.007 && slab > -0.05) ? 0.84 : 1 + slab * 0.18;   // nur hier und da ein feiner Riss
+    const speck = GRAIN[((yy * 3) & 255) * 256 + ((xx * 5) & 255)] > 0.46 ? 1.18 : 1;
+    return { k: k * speck, tint: [slab * 14, slab * 6, slab * -8] };
+  }
+  if (t === SNOW) {                                                // Schnee: bläuliche Mulden, vom Wind geformte Wehen
+    const drift = wob(xx, yy, 3, 41, 77) + 0.4 * Math.sin(xx * 0.18 + yy * 0.6 + wob(xx, yy, 4, 5, 5) * 9);
+    const sparkle = GRAIN[((yy * 7) & 255) * 256 + ((xx * 3) & 255)] > 0.493 ? 1.06 : 1;
+    return { k: sparkle, mix: SNOW_SHADE, f: Math.max(0, drift) * 0.55 };
+  }
+  if (t === BEACH) {                                               // Strand: hellere und dunklere Sandflecken, kleine Kiesel
+    const p = wob(xx, yy, 2, 23, 29) + 0.5 * wob(xx, yy, 3, 9, 9);
+    const peb = GRAIN[((yy * 3) & 255) * 256 + ((xx * 7) & 255)] > 0.485 ? 0.8 : 1;
+    return { k: (1 + p * 0.1) * peb, tint: [p * 10, p * 6, p * -4] };
+  }
+  return null;
+}
 const PATCH_TINT = [-30, -2, 9];   // Farbflecken in der Wiese (je Farbkanal, mal Stärke)
 // Licht und Mischfarbe an einem Punkt
 function vertexInfo(x, y) {
@@ -110,7 +150,6 @@ function renderTerrain() {
         const T = TERRAIN[best], isWater = best === WATER;
         const light = isWater ? 1 : P[0].v.light * w0 + P[1].v.light * w1 + P[2].v.light * w2;
         const g = isWater ? GRAIN[(yy & 255) * 256 + ((xx >> 3) & 255)]
-                : best === SWAMP ? GRAIN[((yy >> 2) & 255) * 256 + ((xx >> 2) & 255)]
                 : GRAIN[(yy & 255) * 256 + (xx & 255)];
         let k = light * (1 + g * T.grain);
         // Grenzlinie: am Wasser hell (Schaum), sonst dunkel
@@ -120,9 +159,12 @@ function renderTerrain() {
         }
         const o = (yy * WORLD_W + xx) * 4;
         const patch = best === MEADOW || best === STEPPE ? WOBBLE[((yy >> 2) & 255) * 256 + ((xx >> 2) & 255)] + 0.6 * WOBBLE[((yy >> 3) + 97 & 255) * 256 + ((xx >> 3) + 31 & 255)] : 0;
+        const look = foam ? null : groundLook(best, xx, yy);       // eigene Oberfläche je Geländeart (Sumpf, Wüste …)
+        if (look) k *= look.k;
         for (let ch = 0; ch < 3; ch++) {
           let col = isWater ? P[0].v.water[ch] * w0 + P[1].v.water[ch] * w1 + P[2].v.water[ch] * w2 : T.rgb[ch];
           if (patch) col += patch * PATCH_TINT[ch];                 // Wiese: mal satter grün, mal sonniger gelblich
+          if (look) col = look.mix ? col + (look.mix[ch] - col) * look.f : col + look.tint[ch];
           col = col * k;
           if (foam) col = col + (245 - col) * foam;
           d[o + ch] = Math.max(0, Math.min(255, col));
