@@ -31,7 +31,9 @@ const HSTEP = 5;                // so viele Pixel hebt eine Höhenstufe einen Pu
 const MAX_H = 9;
 const WATER_LEVEL = 2;          // Punkte mit Höhe 0–2 liegen unter Wasser
 const MIN_ZOOM = 0.25, MAX_ZOOM = 3;
-const TOP = MAX_H * HSTEP + 8;  // Rand oben, damit hohe Berge nicht abgeschnitten werden
+const LIFT_MAX = 15;            // so viele Stufen heben sich Berge zusätzlich in den Himmel (nur Anzeige, siehe karte.js)
+const MAX_DISP = MAX_H + LIFT_MAX;
+const TOP = MAX_DISP * HSTEP + 8;  // Rand oben, damit hohe Berge nicht abgeschnitten werden
 const WORLD_W = MAP_W * TW + TW, WORLD_H = TOP + MAP_H * TH + 8;
 
 // ---------- Geländearten ----------

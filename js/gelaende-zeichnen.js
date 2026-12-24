@@ -77,16 +77,17 @@ function vertexInfo(x, y) {
   if (around.length) around.forEach(t => TERRAIN[t].rgb.forEach((c, i) => blend[i] += c / around.length));
   else WATER_RGB[2].forEach((c, i) => blend[i] = c);
   const water = WATER_RGB[Math.min(WATER_LEVEL, h)];
-  if (h <= WATER_LEVEL) return { blend, water, light: 1 };
+  if (h <= WATER_LEVEL) return { blend, water, light: 1, lift: 0 };
   // Licht kommt von oben links: Hänge, die nach links/oben schauen, werden heller
   const dx = dispH(x + 1, y) - dispH(x - 1, y);
   const o = (y & 1) ? 0 : -1;
   const dy = (dispH(x + o, y + 1) + dispH(x + o + 1, y + 1)) / 2 - (dispH(x + o, y - 1) + dispH(x + o + 1, y - 1)) / 2;
-  const light = Math.max(0.55, Math.min(1.4, 1 + 0.09 * dx + 0.13 * dy));
-  return { blend, water, light };
+  const light = Math.max(0.45, Math.min(1.5, 1 + 0.09 * dx + 0.13 * dy));
+  return { blend, water, light, lift: lift[idx(x, y)] };
 }
 
 function renderTerrain() {
+  computeLift();                                                    // Berge anheben (karte.js)
   const img = tctx.createImageData(WORLD_W, WORLD_H);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) { d[i] = 29; d[i + 1] = 42; d[i + 2] = 26; d[i + 3] = 255; }
@@ -160,11 +161,23 @@ function renderTerrain() {
         const o = (yy * WORLD_W + xx) * 4;
         const patch = best === MEADOW || best === STEPPE ? WOBBLE[((yy >> 2) & 255) * 256 + ((xx >> 2) & 255)] + 0.6 * WOBBLE[((yy >> 3) + 97 & 255) * 256 + ((xx >> 3) + 31 & 255)] : 0;
         const look = foam ? null : groundLook(best, xx, yy);       // eigene Oberfläche je Geländeart (Sumpf, Wüste …)
+        // Hohe Berge: oben Schneekappen (mit ausgefranstem Rand), darunter kahler, kühler Fels
+        const L = isWater ? 0 : P[0].v.lift * w0 + P[1].v.lift * w1 + P[2].v.lift * w2;
+        let cap = 0;
+        if (L > 3) {
+          const edgeN = wob(xx, yy, 1, 13, 57) * 2.2 + wob(xx, yy, 3, 5, 3) * 2;
+          cap = Math.max(0, Math.min(1, (L - 11.5 + edgeN) / 1.3));
+          if (light < 0.85) cap *= 0.85;                                // im Schatten bleibt der Schnee bläulich-grau
+        }
         if (look) k *= look.k;
+        if (cap) k += (light * (1 + g * 0.04) - k) * cap * 0.85;     // Schnee: glatt, ohne grobe Steinkörner
+
         for (let ch = 0; ch < 3; ch++) {
           let col = isWater ? P[0].v.water[ch] * w0 + P[1].v.water[ch] * w1 + P[2].v.water[ch] * w2 : T.rgb[ch];
           if (patch) col += patch * PATCH_TINT[ch];                 // Wiese: mal satter grün, mal sonniger gelblich
           if (look) col = look.mix ? col + (look.mix[ch] - col) * look.f : col + look.tint[ch];
+          if (L > 3 && !cap) col += [-6, -3, 4][ch] * Math.min(1, (L - 3) / 4);   // je höher, desto kühler der Fels
+          if (cap) col = col + ([238, 242, 250][ch] - col) * cap;
           col = col * k;
           if (foam) col = col + (245 - col) * foam;
           d[o + ch] = Math.max(0, Math.min(255, col));

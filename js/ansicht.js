@@ -66,7 +66,7 @@ function zoomAt(sx, sy, factor) {
 // darum prüfen wir mehrere Reihen und nehmen den nächstgelegenen.)
 function pickPoint(wx, wy) {
   const r0 = Math.floor((wy - TOP) / TH) - 1;
-  const r1 = r0 + Math.ceil(MAX_H * HSTEP / TH) + 3;
+  const r1 = r0 + Math.ceil(MAX_DISP * HSTEP / TH) + 3;
   let best = null, bestD = Infinity;
   for (let y = Math.max(0, r0); y <= Math.min(MAP_H - 1, r1); y++) {
     const cx = Math.round((wx - TW / 2 - ((y & 1) ? TW / 2 : 0)) / TW);
@@ -91,7 +91,7 @@ function draw() {
   // Sichtbarer Bereich in Punkten (für Raster und Zahlen)
   const tl = screenToWorld(0, 0), brc = screenToWorld(W, H);
   const y0 = Math.max(0, Math.floor((tl.y - TOP) / TH) - 1);
-  const y1 = Math.min(MAP_H - 1, Math.ceil((brc.y - TOP + MAX_H * HSTEP) / TH) + 1);
+  const y1 = Math.min(MAP_H - 1, Math.ceil((brc.y - TOP + MAX_DISP * HSTEP) / TH) + 1);
   const x0 = Math.max(0, Math.floor(tl.x / TW) - 1), x1 = Math.min(MAP_W - 1, Math.ceil(brc.x / TW) + 1);
 
   drawWater(x0, x1, y0, y1);                                        // Wellen, Schaum am Ufer, Glitzern

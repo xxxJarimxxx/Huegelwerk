@@ -247,6 +247,7 @@ function prepareDetails() {
           if (wet) what = r < 0.45 ? ['lily', r < 0.12 ? 1 : 0] : null;          // Seerosen auf dem Wasserloch
           else what = r < 0.38 ? ['reed'] : r < 0.7 ? ['swampGrass'] : null;
         } else if (k === DESERT) what = r < 0.16 ? ['dryBush'] : r < 0.3 ? ['desertStones'] : r < 0.4 ? ['tuftDry'] : null;
+        else if (k === MOUNTAIN && lift[i] > 10.5) what = r < 0.06 ? ['snowStone'] : r < 0.4 ? ['twinkle'] : null;   // Gipfel im Schnee
         else if (k === MOUNTAIN) what = r < 0.2 ? ['stones', r < 0.1 ? 0 : 1] : r < 0.34 ? ['rockGrass'] : r < 0.4 ? ['alpine', Math.floor(r * 50) % 3] : null;
         else if (k === SNOW) what = r < 0.1 ? ['snowStone'] : r < 0.45 ? ['twinkle'] : null;
         else if (k === BEACH) what = r < 0.12 ? ['shells', Math.floor(r * 100) % 3] : r < 0.22 ? ['beachGrass'] : r < 0.3 ? ['beachStones'] : r < 0.33 ? ['driftwood'] : null;

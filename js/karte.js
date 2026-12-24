@@ -10,11 +10,48 @@ function neighbors(x, y) {
     [x + o, y + 1], [x + o + 1, y + 1]      // unten links, unten rechts
   ];
 }
-// Höhe, wie sie gezeichnet wird: Wasser ist immer eine flache Fläche
+// Höhe, wie sie gezeichnet wird: Wasser ist immer eine flache Fläche.
+// Berge wachsen dazu kräftig in den Himmel (lift): je tiefer ein Punkt im Bergland liegt, desto höher,
+// mit schroffen Spitzen. Das ist nur fürs Auge – Bauen, Wege und Steigungen rechnen mit heights.
+let lift = new Float32Array(MAP_W * MAP_H);
 const dispH = (x, y) => {
   x = Math.max(0, Math.min(MAP_W - 1, x)); y = Math.max(0, Math.min(MAP_H - 1, y));
-  return Math.max(WATER_LEVEL, heights[idx(x, y)]);
+  const i = idx(x, y);
+  return Math.max(WATER_LEVEL, heights[i]) + lift[i];
 };
+function computeLift() {
+  lift = new Float32Array(MAP_W * MAP_H);
+  const rocky = i => { const a = trisAround(...P(i)); return a.length > 0 && a.every(t => t === MOUNTAIN || t === SNOW); };
+  const dist = new Uint8Array(MAP_W * MAP_H).fill(255), front = [];
+  for (let i = 0; i < dist.length; i++) if (!rocky(i)) { dist[i] = 0; front.push(i); }
+  for (let q = 0; q < front.length; q++) {                       // Abstand zum Rand des Berglands
+    const i = front[q], [x, y] = P(i);
+    for (const [a, b] of neighbors(x, y)) {
+      if (!inMap(a, b)) continue;
+      const n = idx(a, b);
+      if (dist[n] > dist[i] + 1) { dist[n] = dist[i] + 1; front.push(n); }
+    }
+  }
+  const crag = (i, s) => (Math.imul(i + s * 7919, 2654435761) >>> 0) % 1000 / 1000;   // fester Zufall je Punkt
+  // Grate: ein weiches Rauschen, dessen Mittellinie zu scharfen Kämmen wird; dort sitzen die Gipfel
+  const n1 = makeNoise(mapSeed + 101, 13), n2 = makeNoise(mapSeed + 113, 29);
+  const raw = new Float32Array(MAP_W * MAP_H);
+  for (let i = 0; i < raw.length; i++) {
+    const d = Math.min(dist[i], 5) / 5;
+    if (!d) continue;
+    const [x, y] = P(i), u = x / MAP_W, v = y / MAP_H;
+    const r1 = 1 - Math.abs(n1(u, v) * 2 - 1), r2 = 1 - Math.abs(n2(u, v) * 2 - 1);
+    const ridge = Math.pow(r1, 2.2) * 0.75 + Math.pow(r2, 3) * 0.35;   // 0 = Tal zwischen den Gipfeln, ~1 = Kamm
+    const base = d * d * (3 - 2 * d);                                // am Rand sanft anlaufen
+    raw[i] = LIFT_MAX * base * (0.22 + 0.85 * ridge) * (0.9 + 0.2 * crag(i, 3));
+  }
+  for (let i = 0; i < raw.length; i++) {                           // ein wenig glätten, damit Grate entstehen statt Nadeln
+    if (!raw[i]) continue;
+    const [x, y] = P(i); let sum = raw[i] * 2, n = 2;
+    for (const [a, b] of neighbors(x, y)) if (inMap(a, b)) { sum += raw[idx(a, b)]; n++; }
+    lift[i] = Math.min(LIFT_MAX, raw[i] * 0.7 + (sum / n) * 0.3);
+  }
+}
 // Bildschirmposition eines Punktes in der Welt (vor Kamera)
 const px = (x, y) => TW / 2 + x * TW + ((y & 1) ? TW / 2 : 0);
 const py = (x, y) => TOP + y * TH - dispH(x, y) * HSTEP;
