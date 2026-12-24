@@ -130,10 +130,8 @@ function draw() {
     ctx.stroke();
   };
   const foeR = realms[2] ? realms[2].roadEdges : [];               // Wege des Gegners sehen genauso aus
-  line(roadEdges, 7, 'rgba(70,45,20,0.75)'); line(foeR, 7, 'rgba(70,45,20,0.75)');
-  line(roadEdges, 4.5, '#d8b77a'); line(foeR, 4.5, '#d8b77a');
   const mains = mainRoadEdges().concat(withRealm(2, mainRoadEdges) || []);   // Hauptstraßen: breiter, gepflastert
-  if (mains.length) { line(mains, 9, 'rgba(60,50,40,0.85)'); line(mains, 6, '#b9b2a4'); line(mains, 1.2, 'rgba(255,255,255,0.35)'); }
+  drawRoads(line, [roadEdges, foeR], mains, vis);                  // Feldwege aus Erde, Hauptstraßen mit Kopfsteinpflaster (landschaft.js)
   if (roadTarget) line(roadTarget, 5, '#e0281c');
   drawBorder(vis);                                                 // Landesgrenze (Abend 13)
   // Flaggen auf Wegen (Kreuzungen, Wegenden, selbst gesetzte) sind gelb; Gebäude-Eingänge zeichnet das Gebäude

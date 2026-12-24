@@ -183,3 +183,76 @@ function drawCloudShadows() {
   }
   ctx.globalAlpha = 1;
 }
+
+// ---------- Wege ----------
+// Feldwege: Erde mit Körnung und kleinen Kieseln, hellere ausgetretene Mitte, weicher Übergang ins Gras,
+// Grasbüschel am Rand. Hauptstraßen: Kopfsteinpflaster. Erde und Pflaster sind einmal vorgemalte Muster,
+// mit denen die Weglinien nur noch gefüllt werden (schnell).
+let roadPatterns = null;
+function makeRoadPatterns() {
+  const R = 2;                                                    // doppelt so fein gemalt, beim Füllen halb so groß
+  const make = (size, paint) => {
+    const c = document.createElement('canvas'); c.width = c.height = size * R;
+    const g = c.getContext('2d'); g.scale(R, R); paint(g, size);
+    const p = ctx.createPattern(c, 'repeat');
+    if (p.setTransform) p.setTransform(new DOMMatrix([1 / R, 0, 0, 1 / R, 0, 0]));
+    return p;
+  };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dirt = make(48, (g, S) => {
+    g.fillStyle = '#cfa96c'; g.fillRect(0, 0, S, S);
+    for (let k = 0; k < 260; k++) {                                // Körnung
+      g.fillStyle = rnd() < 0.5 ? 'rgba(120,80,35,0.22)' : 'rgba(255,240,200,0.25)';
+      g.fillRect(rnd() * S, rnd() * S, 0.7 + rnd() * 0.8, 0.5 + rnd() * 0.6);
+    }
+    for (let k = 0; k < 14; k++) {                                 // kleine Kiesel mit Licht oben links
+      const x = rnd() * S, y = rnd() * S, r = 0.45 + rnd() * 0.5;
+      g.fillStyle = ['#9a8f80', '#b6a88f', '#8a7a62'][k % 3]; g.beginPath(); g.ellipse(x, y, r * 1.3, r, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,240,0.5)'; g.beginPath(); g.arc(x - r * 0.4, y - r * 0.35, r * 0.4, 0, Math.PI * 2); g.fill();
+    }
+  });
+  const cobble = make(24, (g, S) => {
+    g.fillStyle = '#5e5448'; g.fillRect(0, 0, S, S);              // dunkle Fugen
+    const rows = 6, h = S / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * 2, w = 4;
+      for (let x = -w + off; x < S + w; x += w) {
+        const sx = x + 0.4, sy = r * h + 0.4, sw = w - 0.8, sh = h - 0.8, c = 150 + Math.floor(rnd() * 40);
+        g.fillStyle = `rgb(${c},${c - 6},${c - 16})`;
+        g.beginPath(); g.ellipse(sx + sw / 2, sy + sh / 2, sw / 2, sh / 2, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,255,245,0.35)';                     // Licht oben links auf jedem Stein
+        g.beginPath(); g.ellipse(sx + sw * 0.38, sy + sh * 0.35, sw * 0.22, sh * 0.18, 0, 0, Math.PI * 2); g.fill();
+      }
+    }
+  });
+  roadPatterns = { dirt, cobble };
+}
+function drawRoads(line, roads, mains, vis) {
+  if (!roadPatterns) makeRoadPatterns();
+  for (const r of roads) line(r, 10, 'rgba(60,40,15,0.16)');      // weicher, dunklerer Rand im Gras
+  for (const r of roads) line(r, 7, '#7a5530');                    // Wegkante
+  for (const r of roads) line(r, 5.4, roadPatterns.dirt);          // Erde mit Kieseln
+  for (const r of roads) line(r, 1.8, 'rgba(240,222,170,0.45)');   // ausgetretene Mitte
+  if (mains.length) {
+    line(mains, 10, '#4a3f33');                                    // Bordsteinkante
+    line(mains, 7.6, roadPatterns.cobble);                         // Kopfsteinpflaster
+  }
+  if (cam.zoom < 0.9 || lowDetail) return;
+  // Grasbüschel wachsen an den Wegrändern (feste Plätze je Wegstück, damit nichts springt)
+  const t = animNow();
+  for (const r of roads) for (const k of r) {
+    const a = Math.floor(k / N), b = k % N;
+    if (!vis(a) && !vis(b)) continue;
+    const [ax, ay] = P(a), [bx, by] = P(b);
+    if (meadowMap()[a] === 0 && meadowMap()[b] === 0) continue;   // nur wo Wiese ist
+    const X0 = px(ax, ay), Y0 = py(ax, ay), dx = px(bx, by) - X0, dy = py(bx, by) - Y0, len = Math.hypot(dx, dy) || 1;
+    for (let n = 0; n < 2; n++) {
+      const h = hash01(k % 1000003, n + 30);
+      if (h > 0.7) continue;
+      const f = 0.2 + 0.6 * hash01(k % 1000003, n + 40), side = n ? 1 : -1;
+      const sway = Math.sin(t * 1.4 + h * 20) * 0.8;
+      const off = side > 0 ? 4.6 : 5.6;                             // knapp neben der Wegkante (oben etwas weiter, die Halme wachsen nach oben)
+      putSprite(SPRITES.tuft[0][0][swayIdx(sway)], X0 + dx * f - dy / len * off * side, Y0 + dy * f + dx / len * off * side + 0.8);
+    }
+  }
+}
