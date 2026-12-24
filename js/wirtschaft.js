@@ -130,6 +130,7 @@ function dispatch() {
   }
   hireCarriers();                                                // zuerst die Wege besetzen, sonst kommt nichts an
   hireDonkeys();                                                 // Hauptstraßen bekommen einen Esel dazu
+  planSoldiers();                                                // Lage bestimmen, Soldaten nach vorne rücken lassen
   hireSoldiers();                                                // freie Plätze in Militärgebäuden füllen
   const wants = [];
   for (const b of buildings) if (b.site) supplySite(b); else if (b.staffed === false) hireWorker(b); else if (NEEDS[b.type]) wants.push(b);
@@ -292,6 +293,8 @@ let stockTab = 'goods';                                          // Reiter: 'goo
 stockEl.addEventListener('click', e => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { stockTab = tab.dataset.tab; updateStock(); return; }
+  const pl = e.target.closest('[data-plan]');                    // Soldaten-Plan: wie voll je Lage
+  if (pl) { setSoldierPlan(pl.dataset.plan, +pl.dataset.level); updateStock(); return; }
   if (!e.target.closest('.stock-toggle')) return;
   stockOpen = !stockOpen; updateStock();
 });
@@ -332,6 +335,7 @@ function buildingInfo(b) {
   else if (T.military) {
     const n = RANKS.map((R, r) => [R, (b.soldiers || []).filter(x => x === r).length]).filter(([, c]) => c);
     t += ': ' + b.status + (n.length ? ' · ' + n.map(([R, c]) => `${c} ${c === 1 ? R.name : R.plural}`).join(', ') : '');
+    if (b.zone) t += ` · Lage: ${ZONES[b.zone].icon} ${ZONES[b.zone].name} (${ZONES[b.zone].hint}), soll ${wantedSoldiers(b)} von ${T.soldiers} haben`;
   }
   else if (T.ore) t += `: ${b.status || 'wartet'}` + (FOODS.some(f => b.input[f]) ? ` · Vorrat: ${FOODS.filter(f => b.input[f]).map(f => GOODS[f].name).join(', ')}` : '');
   else if (RECIPES[b.type]) {

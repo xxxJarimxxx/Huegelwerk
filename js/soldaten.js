@@ -66,16 +66,75 @@ function updateTraining(b, dt) {
   b.status = `${crew} – trainiert: ein ${RANKS[r].name} wird ${RANKS[r + 1].name}`;
 }
 
+// ---------- Wo stehen die Soldaten? (Lage jedes Militärgebäudes) ----------
+// Front: ein Gebäude des Gegners ist in Angriffsreichweite. Grenze: sein Gebiet stößt an fremdes oder freies Land.
+// Hinterland: sonst. Wie voll jede Lage sein soll, stellst du im Lager-Reiter „Soldaten“ ein
+// (1 = eine Wache, 2 = halb voll, 3 = voll). Die Front wird zuerst besetzt, mit den ranghöchsten Soldaten;
+// Gebäude mit mehr Soldaten als gewünscht schicken die übrigen ins Lager, von wo sie nach vorne rücken.
+const ZONES = { front: { name: 'Front', icon: '⚔️', hint: 'Gegner in Angriffsreichweite' },
+  border: { name: 'Grenze', icon: '🚧', hint: 'am Rand deines Landes' },
+  inner: { name: 'Hinterland', icon: '🏠', hint: 'tief in deinem Land' } };
+const ZONE_ORDER = ['front', 'border', 'inner'];
+const PLAN_LEVELS = { 1: '1 Wache', 2: 'Hälfte', 3: 'Voll' };
+const PLAN_KEY = 'huegelwerk-soldaten';
+let soldierPlan = { front: 3, border: 2, inner: 1 };
+try { Object.assign(soldierPlan, JSON.parse(localStorage.getItem(PLAN_KEY)) || {}); } catch (e) { /* egal */ }
+function setSoldierPlan(zone, level) {
+  soldierPlan[zone] = level;
+  try { localStorage.setItem(PLAN_KEY, JSON.stringify(soldierPlan)); } catch (e) { /* egal */ }
+}
+function militaryZone(b) {
+  const foe = ME === 1 ? 2 : 1;
+  if (realmBuildings(foe).some(e => canBeAttacked(e) && gridDist(b, e) <= ATTACK_RANGE)) return 'front';
+  for (const n of ringAround(idx(b.x, b.y), BUILDING_TYPES[b.type].radius + 1)) if (land[n] !== ME) return 'border';
+  return 'inner';
+}
+// So viele Soldaten soll ein Gebäude haben (der Gegner füllt wie bisher alles auf)
+function wantedSoldiers(b) {
+  const cap = BUILDING_TYPES[b.type].soldiers;
+  if (ME !== 1) return cap;
+  const lv = soldierPlan[b.zone || 'border'];
+  return lv >= 3 ? cap : lv === 2 ? Math.max(1, Math.ceil(cap / 2)) : 1;
+}
+let planTimer = 0;
+// Alle paar Sekunden: Lage neu bestimmen, überzählige Soldaten ins Lager schicken, an der Front stärkere einwechseln
+function planSoldiers() {
+  if (++planTimer % 3) return;
+  const mil = buildings.filter(b => isMilitary(b) && !b.site);
+  for (const b of mil) b.zone = militaryZone(b);
+  // der schwächste Soldat an der Front (wer weiter hinten stärker ist, rückt nach vorne)
+  let frontLow = TOP_RANK + 1;
+  for (const b of mil) if (b.zone === 'front' && b.soldiers) for (const r of b.soldiers) frontLow = Math.min(frontLow, r);
+  for (const b of mil) {
+    if (ME !== 1 || !b.soldiers || b.fight || b.sComing) continue;
+    const want = wantedSoldiers(b);
+    if (b.zone !== 'front' && b.soldiers.length && Math.max(...b.soldiers) > frontLow && !storeSoldiers.some((n, r) => n > 0 && r > frontLow)) {
+      const k = b.soldiers.indexOf(Math.max(...b.soldiers));          // ein Starker von hinten geht nach vorne (über das Lager)
+      sendSoldierHome(flagIdx(b), b.soldiers.splice(k, 1)[0]);
+      frontLow = TOP_RANK + 1;                                         // nur einer je Runde, dann neu schauen
+    } else if (b.soldiers.length > want) {                                // zu viele: einer geht (der Ranghöchste, er wird vorne gebraucht)
+      let k = 0; b.soldiers.forEach((r, j) => { if (r > b.soldiers[k]) k = j; });
+      if (b.zone === 'front') b.soldiers.forEach((r, j) => { if (r < b.soldiers[k]) k = j; });   // an der Front geht der Schwächste
+      sendSoldierHome(flagIdx(b), b.soldiers.splice(k, 1)[0]);
+    } else if (b.zone === 'front' && b.soldiers.length >= want) {   // Front: Schwächsten gegen einen Stärkeren aus dem Lager tauschen
+      const low = Math.min(...b.soldiers);
+      if (storeSoldiers.some((n, r) => n > 0 && r > low)) sendSoldierHome(flagIdx(b), b.soldiers.splice(b.soldiers.indexOf(low), 1)[0]);
+    }
+  }
+}
+
 // ---------- Soldaten in die Militärgebäude schicken ----------
 function hireSoldiers() {
   const tried = new Set();
   for (;;) {
-    let best = null, fill = 2;
+    let best = null, fill = 9;                                     // Front zuerst, dann Grenze, dann Hinterland; je Lage das leerste
     for (const b of buildings) {
       if (!isMilitary(b) || b.site || tried.has(b.id)) continue;
       if (!b.soldiers) { b.soldiers = []; b.sComing = 0; }
-      const cap = BUILDING_TYPES[b.type].soldiers, have = b.soldiers.length + b.sComing;
-      if (have < cap && have / cap < fill) { fill = have / cap; best = b; }
+      if (!b.zone) b.zone = militaryZone(b);
+      const want = wantedSoldiers(b), have = b.soldiers.length + b.sComing;
+      const f = ZONE_ORDER.indexOf(b.zone) * 2 + have / want;
+      if (have < want && f < fill) { fill = f; best = b; }
     }
     if (!best) return;
     let rank = TOP_RANK;
@@ -122,7 +181,14 @@ function soldiersHTML() {
   const rows = RANKS.map((R, r) => `<div><span><i style="background:${R.color}"></i>${R.plural}</span><b>${total[r]}</b></div>` +
     (total[r] ? `<p class="stock-note">im Lager ${inStore[r]} · in Gebäuden ${inHouse[r]}${walking[r] ? ` · unterwegs ${walking[r]}` : ''}</p>` : '')).join('');
   const arm = buildings.some(b => b.type === 'armory' && !b.site);
-  return `<div><span>Soldaten gesamt</span><b>${sum}</b></div>` + rows +
+  const zoneCount = { front: 0, border: 0, inner: 0 };
+  for (const b of buildings) if (isMilitary(b) && !b.site) zoneCount[b.zone || militaryZone(b)]++;
+  const plan = `<h3>Wo sollen die Soldaten stehen?</h3>` + ZONE_ORDER.map(z =>
+    `<div class="plan-row"><span>${ZONES[z].icon} ${ZONES[z].name} <small>(${zoneCount[z]})</small></span><span class="plan-btns">` +
+    [1, 2, 3].map(l => `<button type="button" data-plan="${z}" data-level="${l}" aria-pressed="${soldierPlan[z] === l}">${PLAN_LEVELS[l]}</button>`).join('') +
+    `</span></div>`).join('') +
+    `<p class="stock-note">Die Front wird zuerst besetzt, mit den stärksten Soldaten. Was im Hinterland zu viel ist, rückt nach vorne.</p>`;
+  return `<div><span>Soldaten gesamt</span><b>${sum}</b></div>` + rows + plan +
     `<div><span>Plätze belegt</span><b>${used} / ${places}</b></div>` +
     `<div><span>Waffen im Lager</span><b>${storeStock.weapon || 0}</b></div>` +
     (!houses ? `<p class="stock-note">Baue ein Militärgebäude – dann ziehen Soldaten ein.</p>` : '') +

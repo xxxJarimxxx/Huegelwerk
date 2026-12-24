@@ -192,3 +192,10 @@ html.app #game,html.app .zoom,html.app .menu,html.app .info{position:absolute}
 /* Warenbilder (bilder/waren) in Lager, Baukosten und Statistik */
 .gicon{display:inline-block;width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-right:4px;border:0}
 .gicon.st-good{width:22px;height:22px;border:0;border-radius:0}
+/* Soldaten-Plan: wie voll je Lage (Front, Grenze, Hinterland) */
+.stock .plan-row{flex-direction:column;gap:2px;margin:3px 0}
+.stock .plan-row small{opacity:.75;font-weight:500}
+.stock .plan-btns{display:flex;gap:3px}
+.stock .plan-btns button{flex:1;min-height:30px;border:0;border-radius:6px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;
+  background:#0003;color:var(--ink);padding:0 4px}
+.stock .plan-btns button[aria-pressed="true"]{background:var(--accent);color:var(--wood)}
