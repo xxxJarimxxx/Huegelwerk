@@ -92,7 +92,7 @@ const SPRITE_SCALE = 1.5;                            // Bild ist so viel breiter
 const sprites = {};
 for (const t of SPRITE_TYPES) {
   const img = new Image();
-  img.onload = () => { sprites[t] = img; if (typeof draw === 'function') draw(); };
+  img.onload = () => { sprites[t] = img; };   // die Spielschleife zeichnet ohnehin ständig neu
   img.src = `bilder/${t}.png`;
 }
 // Breite und Höhe eines Gebäudes in der Welt: mit Bild die Bildmaße, sonst das einfache Haus

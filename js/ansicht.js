@@ -119,20 +119,10 @@ function draw() {
   }
   // Wege zeichnen: erst ein dunkler Rand, dann der helle Sandweg
   const vis = (i) => { const [x, y] = P(i); return x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1; };
-  const line = (keys, width, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.beginPath();
-    for (const k of keys) {
-      const a = Math.floor(k / N), b = k % N;
-      if (!vis(a) && !vis(b)) continue;
-      const [ax, ay] = P(a), [bx, by] = P(b);
-      ctx.moveTo(px(ax, ay), py(ax, ay)); ctx.lineTo(px(bx, by), py(bx, by));
-    }
-    ctx.stroke();
-  };
   const foeR = realms[2] ? realms[2].roadEdges : [];               // Wege des Gegners sehen genauso aus
   const mains = mainRoadEdges().concat(withRealm(2, mainRoadEdges) || []);   // Hauptstraßen: breiter, gepflastert
-  drawRoads(line, [roadEdges, foeR], mains, vis);                  // Feldwege aus Erde, Hauptstraßen mit Kopfsteinpflaster (landschaft.js)
-  if (roadTarget) line(roadTarget, 5, '#e0281c');
+  drawRoads([roadEdges, foeR], mains, vis);                  // Feldwege aus Erde, Hauptstraßen mit Kopfsteinpflaster (landschaft.js)
+  if (roadTarget) strokeRoads(roadTarget, 5, '#e0281c', vis);
   drawBorder(vis);                                                 // Landesgrenze (Abend 13)
   // Flaggen auf Wegen (Kreuzungen, Wegenden, selbst gesetzte) sind gelb; Gebäude-Eingänge zeichnet das Gebäude
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -195,7 +185,8 @@ function draw() {
     const p = c.sec.path, k = Math.min(Math.floor(u), c.sec.len - 1), f = u - k;
     const [ax, ay] = P(p[k]), [bx, by] = P(p[k + 1]);
     if ((ax < x0 - 1 || ax > x1 + 1 || ay < y0 - 1 || ay > y1 + 1) && (bx < x0 - 1 || bx > x1 + 1 || by < y0 - 1 || by > y1 + 1)) return null;
-    return { X: px(ax, ay) + (px(bx, by) - px(ax, ay)) * f, Y: py(ax, ay) + (py(bx, by) - py(ax, ay)) * f, dx: px(bx, by) - px(ax, ay) };
+    const [X, Y] = edgePointAt(Math.min(p[k], p[k + 1]) * N + Math.max(p[k], p[k + 1]), p[k], f);   // folgt dem geschwungenen Weg
+    return { X, Y, dx: px(bx, by) - px(ax, ay) };
   };
   // Arbeiter und Träger beider Reiche (die des Gegners laufen genauso herum)
   const actors = () => {

@@ -186,8 +186,9 @@ function drawCloudShadows() {
 
 // ---------- Wege ----------
 // Feldwege: Erde mit Körnung und kleinen Kieseln, hellere ausgetretene Mitte, weicher Übergang ins Gras,
-// Grasbüschel am Rand. Hauptstraßen: Kopfsteinpflaster. Erde und Pflaster sind einmal vorgemalte Muster,
-// mit denen die Weglinien nur noch gefüllt werden (schnell).
+// Grasbüschel am Rand. Hauptstraßen: helles Kopfsteinpflaster, das an den Enden locker ins Erdreich ausläuft.
+// Jedes Wegstück schwingt sanft und jedes ein bisschen anders; an Flaggen und Kreuzungen (den Punkten,
+// zwischen denen Träger laufen) bleibt es genau am Platz – so laufen alle weiter auf dem Weg.
 let roadPatterns = null;
 function makeRoadPatterns() {
   const R = 2;                                                    // doppelt so fein gemalt, beim Füllen halb so groß
@@ -212,47 +213,115 @@ function makeRoadPatterns() {
     }
   });
   const cobble = make(24, (g, S) => {
-    g.fillStyle = '#5e5448'; g.fillRect(0, 0, S, S);              // dunkle Fugen
+    g.fillStyle = '#9a8f7e'; g.fillRect(0, 0, S, S);              // helle Fugen
     const rows = 6, h = S / rows;
     for (let r = 0; r < rows; r++) {
       const off = (r % 2) * 2, w = 4;
       for (let x = -w + off; x < S + w; x += w) {
-        const sx = x + 0.4, sy = r * h + 0.4, sw = w - 0.8, sh = h - 0.8, c = 150 + Math.floor(rnd() * 40);
-        g.fillStyle = `rgb(${c},${c - 6},${c - 16})`;
+        const sx = x + 0.4, sy = r * h + 0.4, sw = w - 0.8, sh = h - 0.8, c = 205 + Math.floor(rnd() * 32);
+        g.fillStyle = `rgb(${c},${c - 7},${c - 22})`;               // warme, helle Steine
         g.beginPath(); g.ellipse(sx + sw / 2, sy + sh / 2, sw / 2, sh / 2, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(255,255,245,0.35)';                     // Licht oben links auf jedem Stein
+        g.fillStyle = 'rgba(255,255,250,0.45)';                     // Licht oben links auf jedem Stein
         g.beginPath(); g.ellipse(sx + sw * 0.38, sy + sh * 0.35, sw * 0.22, sh * 0.18, 0, 0, Math.PI * 2); g.fill();
       }
     }
   });
   roadPatterns = { dirt, cobble };
 }
-function drawRoads(line, roads, mains, vis) {
+// Einzelne Pflastersteine für den Übergang ins Erdreich
+const STONES = [[2.4, 1.6], [2, 1.5], [2.8, 1.8]].map(([w, h], k) => sprite(w * 2 + 2, h * 2 + 2, w + 1, h + 1, (g, X, Y) => {
+  const c = 210 + k * 9;
+  g.fillStyle = 'rgba(90,75,55,0.55)'; g.beginPath(); g.ellipse(X + 0.3, Y + 0.4, w, h, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = `rgb(${c},${c - 7},${c - 22})`; g.beginPath(); g.ellipse(X, Y, w * 0.85, h * 0.8, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,250,0.5)'; g.beginPath(); g.ellipse(X - w * 0.25, Y - h * 0.25, w * 0.3, h * 0.25, 0, 0, Math.PI * 2); g.fill();
+}));
+
+// Der geschwungene Verlauf eines Wegstücks (Schlüssel = kleinerer Punkt * N + größerer): Punkte in Weltpixeln
+let edgeFor = null, edgeCache = new Map();
+function edgePts(k) {
+  if (edgeFor !== heights) { edgeFor = heights; edgeCache = new Map(); }
+  let pts = edgeCache.get(k);
+  if (pts) return pts;
+  const a = Math.floor(k / N), b = k % N, [ax, ay] = P(a), [bx, by] = P(b);
+  const X0 = px(ax, ay), Y0 = py(ax, ay), dx = px(bx, by) - X0, dy = py(bx, by) - Y0, len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len, h = k % 1000003;
+  const A = (hash01(h, 50) - 0.5) * 4.4, B = (hash01(h, 51) - 0.5) * 1.8;   // Bogen und kleiner Schlenker
+  pts = [];
+  for (let j = 0; j <= 8; j++) {
+    const s = j / 8, o = A * Math.sin(Math.PI * s) + B * Math.sin(2 * Math.PI * s);
+    pts.push([X0 + dx * s + nx * o, Y0 + dy * s + ny * o]);
+  }
+  edgeCache.set(k, pts);
+  return pts;
+}
+// Punkt bei Anteil s (0..1) auf dem geschwungenen Wegstück, vom Punkt „from“ aus gezählt
+function edgePointAt(k, from, s) {
+  const pts = edgePts(k), f = Math.floor(k / N) === from ? s : 1 - s, u = f * 8, j = Math.min(7, Math.floor(u)), t = u - j;
+  return [pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t];
+}
+// Wegstücke als geschwungene Linien zeichnen (nur sichtbare)
+function strokeRoads(keys, width, style, vis) {
+  ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+  for (const k of keys) {
+    if (!vis(Math.floor(k / N)) && !vis(k % N)) continue;
+    const pts = edgePts(k);
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+  }
+  ctx.stroke();
+}
+function drawRoads(roads, mains, vis) {
   if (!roadPatterns) makeRoadPatterns();
-  for (const r of roads) line(r, 10, 'rgba(60,40,15,0.16)');      // weicher, dunklerer Rand im Gras
-  for (const r of roads) line(r, 7, '#7a5530');                    // Wegkante
-  for (const r of roads) line(r, 5.4, roadPatterns.dirt);          // Erde mit Kieseln
-  for (const r of roads) line(r, 1.8, 'rgba(240,222,170,0.45)');   // ausgetretene Mitte
+  for (const r of roads) strokeRoads(r, 10, 'rgba(60,40,15,0.16)', vis);   // weicher, dunklerer Rand im Gras
+  for (const r of roads) strokeRoads(r, 7, '#7a5530', vis);                  // Wegkante
+  for (const r of roads) strokeRoads(r, 5.4, roadPatterns.dirt, vis);        // Erde mit Kieseln
+  for (const r of roads) strokeRoads(r, 1.8, 'rgba(240,222,170,0.45)', vis); // ausgetretene Mitte
   if (mains.length) {
-    line(mains, 10, '#4a3f33');                                    // Bordsteinkante
-    line(mains, 7.6, roadPatterns.cobble);                         // Kopfsteinpflaster
+    strokeRoads(mains, 9.5, '#7d705e', vis);                       // Randsteine
+    strokeRoads(mains, 7.4, roadPatterns.cobble, vis);             // helles Kopfsteinpflaster
+    drawCobbleFade(roads, mains, vis);                             // lockerer Übergang ins Erdreich
   }
   if (cam.zoom < 0.9 || lowDetail) return;
   // Grasbüschel wachsen an den Wegrändern (feste Plätze je Wegstück, damit nichts springt)
-  const t = animNow();
+  const t = animNow(), mk = meadowMap();
   for (const r of roads) for (const k of r) {
     const a = Math.floor(k / N), b = k % N;
     if (!vis(a) && !vis(b)) continue;
-    const [ax, ay] = P(a), [bx, by] = P(b);
-    if (meadowMap()[a] === 0 && meadowMap()[b] === 0) continue;   // nur wo Wiese ist
-    const X0 = px(ax, ay), Y0 = py(ax, ay), dx = px(bx, by) - X0, dy = py(bx, by) - Y0, len = Math.hypot(dx, dy) || 1;
+    if (mk[a] === 0 && mk[b] === 0) continue;                       // nur wo Wiese ist
+    const pts = edgePts(k);
     for (let n = 0; n < 2; n++) {
       const h = hash01(k % 1000003, n + 30);
       if (h > 0.7) continue;
-      const f = 0.2 + 0.6 * hash01(k % 1000003, n + 40), side = n ? 1 : -1;
-      const sway = Math.sin(t * 1.4 + h * 20) * 0.8;
-      const off = side > 0 ? 4.6 : 5.6;                             // knapp neben der Wegkante (oben etwas weiter, die Halme wachsen nach oben)
-      putSprite(SPRITES.tuft[0][0][swayIdx(sway)], X0 + dx * f - dy / len * off * side, Y0 + dy * f + dx / len * off * side + 0.8);
+      const j = 1 + Math.floor(hash01(k % 1000003, n + 40) * 6), side = n ? 1 : -1;
+      const [X, Y] = pts[j], dx = pts[j + 1][0] - pts[j - 1][0], dy = pts[j + 1][1] - pts[j - 1][1], len = Math.hypot(dx, dy) || 1;
+      const off = side > 0 ? 4.6 : 5.6;                             // knapp neben der Wegkante
+      putSprite(SPRITES.tuft[0][0][swayIdx(Math.sin(t * 1.4 + h * 20) * 0.8)], X - dy / len * off * side, Y + dx / len * off * side + 0.8);
+    }
+  }
+}
+// Wo eine Hauptstraße in einen Feldweg übergeht, liegen die Pflastersteine erst dicht, dann immer lockerer
+function drawCobbleFade(roads, mains, vis) {
+  const mainSet = new Set(mains), isRoad = k => roads.some(r => r.has ? r.has(k) : r.includes(k));
+  const ends = new Set();
+  for (const k of mains) { ends.add(Math.floor(k / N)); ends.add(k % N); }
+  for (const v of ends) {
+    if (!vis(v)) continue;
+    const [x, y] = P(v), o = (y & 1) ? 0 : -1;
+    for (const [a, b] of [[x - 1, y], [x + 1, y], [x + o, y - 1], [x + o + 1, y - 1], [x + o, y + 1], [x + o + 1, y + 1]]) {
+      if (!inMap(a, b)) continue;
+      const w = idx(a, b), k = Math.min(v, w) * N + Math.max(v, w);
+      if (mainSet.has(k) || !isRoad(k)) continue;
+      // Feldweg an einer Hauptstraße: Steine auslaufen lassen (feste Plätze, damit nichts springt)
+      const pts = edgePts(k), from = v;
+      for (let j = 0; j < 16; j++) {
+        const s = 0.03 + j * 0.035, keep = 1 - s / 0.58;            // nach etwa der Hälfte keine Steine mehr
+        if (hash01(k % 1000003, j + 60) > keep) continue;
+        const [X, Y] = edgePointAt(k, from, s);
+        const side = (hash01(k % 1000003, j + 80) - 0.5) * 5 * (0.4 + keep * 0.6);
+        const i0 = Math.min(7, Math.floor((Math.floor(k / N) === from ? s : 1 - s) * 8));
+        const dx = pts[i0 + 1][0] - pts[i0][0], dy = pts[i0 + 1][1] - pts[i0][1], len = Math.hypot(dx, dy) || 1;
+        putSprite(STONES[j % 3], X - dy / len * side, Y + dx / len * side);
+      }
     }
   }
 }
