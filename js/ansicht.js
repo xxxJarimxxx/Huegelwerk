@@ -203,7 +203,7 @@ function draw() {
         wk.waterDir = water;
       } else if (wk.state === 'work') X -= 6;                           // steht neben dem Baum
       if (wk.state === 'pickup') { X -= 5; Y += 1; }                    // Jäger bückt sich neben das Tier
-      if (atSite) { X -= 9; Y -= 2; }                                     // steht neben dem Bauplatz
+      if (atSite) { const at = builderSpot(wk); if (at) { X = at.X; Y = at.Y; } else { X -= 9; Y -= 2; } }   // läuft um die Baustelle herum
       if (wk.kind === 'hunter') {                                      // Jäger: wohin zielt er, wo fliegt der Pfeil?
         const a = wk.prey && animals.find(o => o.id === wk.prey);
         wk.aim = a ? animalXY(a) : null;
@@ -300,6 +300,23 @@ function markerInfo(i) {
 }
 // ---------- Maus über der Karte ----------
 // Wo steht ein Tier gerade (es kann zwischen zwei Punkten unterwegs sein), und wohin schaut es?
+// Bauarbeiter an der Baustelle: hämmert ein Weilchen an einer Stelle, geht dann ein Stück weiter um das Haus herum.
+// Wartet er auf Material, steht er vorne links. Hinter dem Haus verdeckt ihn das Gebäude.
+const SITE_SPOTS = [[-1, 0.3], [-0.75, -0.55], [0, -0.85], [0.75, -0.55], [1, 0.3], [0.2, 0.7]];
+const HAMMER_TIME = 2.6, STEP_TIME = 1.4;
+function builderSpot(wk) {
+  const b = buildings.find(o => o.id === wk.bld);
+  if (!b) return null;
+  const r = 9 + (BUILDING_TYPES[b.type].size || 1) * 3, cx = px(b.x, b.y), cy = py(b.x, b.y) - 2;
+  const spot = j => { const [sx, sy] = SITE_SPOTS[j % SITE_SPOTS.length]; return [cx + sx * r, cy + sy * r * 0.55]; };
+  if (wk.state !== 'build') { const [X, Y] = spot(0); wk.siteWalk = false; wk.siteFace = 1; return { X, Y }; }
+  const t = animNow() + (wk.id || 0) * 1.7, cyc = HAMMER_TIME + STEP_TIME, j = Math.floor(t / cyc), f = t - j * cyc;
+  const [ax, ay] = spot(j), [bx, by] = spot(j + 1);
+  if (f < HAMMER_TIME) { wk.siteWalk = false; wk.siteFace = ax <= cx ? 1 : -1; return { X: ax, Y: ay }; }   // hämmert, schaut zum Haus
+  const g = (f - HAMMER_TIME) / STEP_TIME, e = g * g * (3 - 2 * g);
+  wk.siteWalk = true; wk.walkPhase = t * 9;
+  return { X: ax + (bx - ax) * e, Y: ay + (by - ay) * e };
+}
 function animalXY(a) {
   const [ax, ay] = P(a.from), [bx, by] = P(a.i);
   return { X: px(ax, ay) + (px(bx, by) - px(ax, ay)) * a.t, Y: py(ax, ay) + (py(bx, by) - py(ax, ay)) * a.t,

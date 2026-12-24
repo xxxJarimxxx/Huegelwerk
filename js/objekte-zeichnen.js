@@ -149,14 +149,15 @@ const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b',
 function drawWorker(wk, X, Y) {
   const pic = JOB_PIC[wk.kind] || (wk.id % 2 ? 'buerger' : 'buergerin');
   if (picsReady) {
-    const moving = !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
+    const walkSite = wk.state === 'build' && wk.siteWalk;                  // Bauarbeiter geht gerade um die Baustelle
+    const moving = walkSite || !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
     let dir = facing(wk, X);
     if (wk.state === 'work' && wk.kind === 'fisher' && wk.waterDir) dir = wk.waterDir.dx < 0 ? -1 : 1;   // schaut aufs Wasser
     if (wk.kind === 'hunter' && wk.aim && !moving) dir = wk.aim.X >= X ? 1 : -1;                      // schaut zum Tier
-    if (wk.state === 'build') dir = 1;                                                                 // zum Bauplatz hin
+    if ((wk.state === 'build' && !walkSite) || wk.state === 'wait') dir = wk.siteFace || 1;              // zum Bauplatz hin
     wk._dir = dir;
     const working = wk.state === 'work' || wk.state === 'build' || wk.state === 'pickup';
-    drawFigure(pic, X, Y, dir, wk.phase, moving, working && !(wk.kind === 'fisher'));
+    drawFigure(pic, X, Y, dir, walkSite ? wk.walkPhase : wk.phase, moving, working && !walkSite && !(wk.kind === 'fisher'));
     if (wk.carry && moving) drawGoodIcon(wk.carry, null, X, Y - FIG_H - 1 - Math.abs(Math.sin(wk.phase)) * 1.1, 4.5, 3.5);   // trägt etwas über dem Kopf
     if (wk.state === 'work' && wk.kind === 'fisher' && wk.waterDir) {   // Schnur mit Schwimmer ins Wasser
       const tx = X + dir * 6.5, ty = Y - 13.5, bob = Math.sin(wk.phase * 0.5) * 0.8, fx = tx + dir * 6, fy = Y + 3 + bob;
@@ -222,7 +223,7 @@ function drawArrow(x0, y0, x1, y1, f) {
 }
 // Träger als kleine Figur: Beine, Körper, Kopf; beim Laufen wippt er
 function drawCarrier(c, X, Y, shirt) {
-  const pic = c.good ? 'traeger' : 'buerger';                        // Träger bleibt immer derselbe Mann, mit oder ohne Kiste
+  const pic = 'traeger';                                             // immer derselbe Träger in Blau, mit seiner Kiste
   if (!shirt && picsReady) {
     const moving = c.u !== c.target, dir = facing(c, X), bob = moving ? Math.abs(Math.sin(c.phase)) * 1.1 : 0;
     drawFigure(pic, X, Y, dir, c.phase, moving, false);
