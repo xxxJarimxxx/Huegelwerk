@@ -222,7 +222,7 @@ function drawArrow(x0, y0, x1, y1, f) {
 }
 // Träger als kleine Figur: Beine, Körper, Kopf; beim Laufen wippt er
 function drawCarrier(c, X, Y, shirt) {
-  const pic = c.good ? 'traeger' : (c.sec && c.sec.path[0] % 2) ? 'buergerin' : 'buerger';
+  const pic = c.good ? 'traeger' : 'buerger';                        // Träger bleibt immer derselbe Mann, mit oder ohne Kiste
   if (!shirt && picsReady) {
     const moving = c.u !== c.target, dir = facing(c, X), bob = moving ? Math.abs(Math.sin(c.phase)) * 1.1 : 0;
     drawFigure(pic, X, Y, dir, c.phase, moving, false);
