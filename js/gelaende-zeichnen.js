@@ -27,6 +27,7 @@ const WOBBLE = new Float32Array(256 * 256);
   }
 }
 
+const PATCH_TINT = [-30, -2, 9];   // Farbflecken in der Wiese (je Farbkanal, mal Stärke)
 // Licht und Mischfarbe an einem Punkt
 function vertexInfo(x, y) {
   const h = heights[idx(x, y)];
@@ -51,6 +52,22 @@ function renderTerrain() {
   for (let i = 0; i < d.length; i += 4) { d[i] = 29; d[i + 1] = 42; d[i + 2] = 26; d[i + 3] = 255; }
   const vi = [];
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) vi.push(vertexInfo(x, y));
+  // Wasser am Ufer heller und türkis, zur Mitte hin tiefblau: Abstand jedes Wasserpunkts zum Land
+  const shoreD = new Uint8Array(MAP_W * MAP_H).fill(9), front = [];
+  for (let i = 0; i < shoreD.length; i++) if (heights[i] > WATER_LEVEL) { shoreD[i] = 0; front.push(i); }
+  while (front.length) {
+    const i = front.shift(), [x, y] = P(i);
+    for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (!inMap(a, b)) continue;
+      const n = idx(a, b);
+      if (shoreD[n] > shoreD[i] + 1) { shoreD[n] = shoreD[i] + 1; if (shoreD[n] < 4) front.push(n); }
+    }
+  }
+  const SHALLOW = [86, 176, 196];
+  for (let i = 0; i < vi.length; i++) {
+    const f = [0.85, 0.6, 0.3, 0.12][shoreD[i]] || 0;
+    if (f) vi[i] = Object.assign({}, vi[i], { water: vi[i].water.map((c, ch) => c + (SHALLOW[ch] - c) * f) });
+  }
 
   // Anteil jeder Geländeart an jedem Punkt (aus den bis zu sechs Dreiecken ringsum)
   const NT = TERRAIN.length, vw = new Float32Array(MAP_W * MAP_H * NT);
@@ -99,11 +116,13 @@ function renderTerrain() {
         // Grenzlinie: am Wasser hell (Schaum), sonst dunkel
         let foam = 0;
         if (second >= 0 && bestS - secondS < EDGE) {
-          if (best === WATER || second === WATER) foam = 0.55; else k *= 0.68;
+          if (best === WATER || second === WATER) foam = 0.4; else k *= 0.68;   // der bewegte Schaum kommt dazu (landschaft.js)
         }
         const o = (yy * WORLD_W + xx) * 4;
+        const patch = best === MEADOW || best === STEPPE ? WOBBLE[((yy >> 2) & 255) * 256 + ((xx >> 2) & 255)] + 0.6 * WOBBLE[((yy >> 3) + 97 & 255) * 256 + ((xx >> 3) + 31 & 255)] : 0;
         for (let ch = 0; ch < 3; ch++) {
           let col = isWater ? P[0].v.water[ch] * w0 + P[1].v.water[ch] * w1 + P[2].v.water[ch] * w2 : T.rgb[ch];
+          if (patch) col += patch * PATCH_TINT[ch];                 // Wiese: mal satter grün, mal sonniger gelblich
           col = col * k;
           if (foam) col = col + (245 - col) * foam;
           d[o + ch] = Math.max(0, Math.min(255, col));

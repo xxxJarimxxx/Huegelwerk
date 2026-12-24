@@ -94,7 +94,8 @@ function draw() {
   const y1 = Math.min(MAP_H - 1, Math.ceil((brc.y - TOP + MAX_H * HSTEP) / TH) + 1);
   const x0 = Math.max(0, Math.floor(tl.x / TW) - 1), x1 = Math.min(MAP_W - 1, Math.ceil(brc.x / TW) + 1);
 
-  drawWaterGlints(x0, x1, y0, y1);                                  // Glitzern auf dem Wasser
+  drawWater(x0, x1, y0, y1);                                        // Wellen, Schaum am Ufer, Glitzern
+  drawMeadow(x0, x1, y0, y1);                                       // Gras, Blumen, Büsche
   // Getreidefelder flach auf dem Boden: jung grün, reif goldgelb, mit Furchen
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = idx(x, y);
@@ -261,6 +262,7 @@ function draw() {
   pushEffects(scene);                                                // Staub, Sternchen, fallende Bäume
   scene.sort((a, b) => a.y - b.y);
   for (const o of scene) o.draw();
+  drawCloudShadows();                                                // Wolkenschatten ziehen über das Land
   drawBirds();
   // Punkt unter der Maus
   if (ping) {                                                      // Ring an der Stelle einer angetippten Meldung

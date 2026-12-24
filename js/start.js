@@ -7,6 +7,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
   ambientSounds(dt);
+  trackFrame(dt);
   if (!paused) {                                          // im Startmenü und auf dem Ende-Bildschirm steht das Spiel still
     for (const c of carriers.values()) { updateCarrier(c, dt); if (c.donkey) updateCarrier(c.donkey, dt); }
     updateEconomy(dt);
