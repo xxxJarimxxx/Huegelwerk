@@ -52,7 +52,25 @@ function drawArea(area, [r, g, b]) {
   ctx.stroke();
 }
 // Wildtier: brauner Körper, heller Bauch, Kopf mit kleinem Geweih
+const DEER = ['hirsch', 'hirschkuh', 'hirschkuh', 'kitz'];
 function drawAnimal(a, X, Y, dir) {
+  const kind = DEER[a.id % 4];
+  if (picsReady) {
+    let pose = kind;
+    if (a.dead) pose = kind + '_liegt';
+    else if (a.t >= 1) {                                               // steht still: grast, schaut sich um oder ruht
+      const slot = Math.floor(animNow() / 5000 + a.id * 0.37), h = hash01(a.id * 31 + slot, 7);
+      pose = h < 0.55 ? kind + '_grast' : h < 0.88 ? kind : kind + '_liegt';
+    }
+    const bob = a.t < 1 ? Math.abs(Math.sin(a.phase)) * 0.8 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X, Y, kind === 'kitz' ? 3.6 : 5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+    drawPic(pose, X, Y + 0.5 - bob, picH(pose, PIC_SCALE.deer) * (kind === 'kitz' ? 0.8 : 1), { flip: dir < 0 });
+    if (a.dead) {                                                      // der Pfeil steckt noch
+      ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(X - dir * 1, Y - 3.5); ctx.lineTo(X - dir * 4, Y - 7.5); ctx.stroke();
+    }
+    return;
+  }
   if (a.dead) {                                                        // erlegt: liegt auf der Seite
     ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X, Y, 6, 1.8, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#4a2f18'; ctx.lineWidth = 1;
@@ -76,6 +94,12 @@ function drawAnimal(a, X, Y, dir) {
 }
 // Felsen: zwei, drei graue Brocken; je weniger Steine übrig sind, desto kleiner
 function drawRock(i, X, Y) {
+  if (picsReady) {
+    const n = (rock[i] > 5 ? 'fels3' : rock[i] > 2 ? 'fels2' : 'fels1') + (i % 2 ? 'a' : 'b'), h = picH(n, PIC_SCALE.rock) * treeVar(i);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X + 1, Y + 0.3, h * 0.62, h * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+    drawPic(n, X, Y + 1, h);
+    return;
+  }
   const s = (0.75 + rock[i] * 0.09) * treeVar(i), flip = (i % 2) ? 1 : -1;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X + 2 * s, Y + 0.5, 8 * s, 2.8 * s, 0, 0, Math.PI * 2); ctx.fill();
   const lump = (dx, dy, r, c1, c2) => {
@@ -93,7 +117,24 @@ function drawRock(i, X, Y) {
   if (rock[i] > 5) lump(0, 1.5, 3 * s, '#96938c', '#c4c0b7');
 }
 // Baum: Stamm und zwei Kronen; Setzlinge sind kleiner
+// Welche Baumart steht hier? Oben in den Bergen Tannen, sonst meist Laubbäume
+function treeKind(i) {
+  const h = hash01(i, 21);
+  return heights[i] >= 6 || h < 0.22 ? 'tanne' : h < 0.61 ? 'baum1' : 'baum2';
+}
+function treePic(i, g) {                                             // Bildname und Höhe je nach Wachstum
+  if (g < 0.35) return ['setzling', picH('setzling', PIC_SCALE.tree) * (0.5 + g * 1.4)];
+  if (g < 1) return ['jungbaum', picH('jungbaum', PIC_SCALE.tree) * (0.75 + (g - 0.35) * 0.6)];
+  const n = treeKind(i);
+  return [n, picH(n, PIC_SCALE.tree) * treeVar(i)];
+}
 function drawTree(i, X, Y) {
+  if (picsReady) {
+    const [n, h] = treePic(i, tree[i]);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X + h * 0.1, Y, h * 0.32, h * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+    drawPic(n, X, Y + 0.5, h, { shear: -windSway(i) * 1.3 / h });     // die Krone wiegt sich im Wind, der Fuß bleibt stehen
+    return;
+  }
   const s = (0.3 + 0.7 * tree[i]) * treeVar(i), dark = (i % 3) === 0;
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(X + 2 * s, Y, 6 * s, 2.2 * s, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#5a3a1e'; ctx.fillRect(X - 1 * s, Y - 7 * s, 2 * s, 7 * s);
@@ -106,6 +147,26 @@ function drawTree(i, X, Y) {
 // Arbeiter: wie ein Träger, aber mit eigener Farbe; der Holzfäller schwingt die Axt
 const SHIRTS = { woodcutter: '#9c3d2a', forester: '#3f7a35', builder: '#d9a21b', quarry: '#6d6a78', geologist: '#7a4fa0', farm: '#c9a33a', fisher: '#3a6ea5', hunter: '#55602a' };
 function drawWorker(wk, X, Y) {
+  const pic = JOB_PIC[wk.kind] || (wk.id % 2 ? 'buerger' : 'buergerin');
+  if (picsReady) {
+    const moving = !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
+    let dir = facing(wk, X);
+    if (wk.state === 'work' && wk.kind === 'fisher' && wk.waterDir) dir = wk.waterDir.dx < 0 ? -1 : 1;   // schaut aufs Wasser
+    if (wk.kind === 'hunter' && wk.aim && !moving) dir = wk.aim.X >= X ? 1 : -1;                      // schaut zum Tier
+    if (wk.state === 'build') dir = 1;                                                                 // zum Bauplatz hin
+    wk._dir = dir;
+    const working = wk.state === 'work' || wk.state === 'build' || wk.state === 'pickup';
+    drawFigure(pic, X, Y, dir, wk.phase, moving, working && !(wk.kind === 'fisher'));
+    if (wk.carry && moving) drawGoodIcon(wk.carry, null, X, Y - FIG_H - 1 - Math.abs(Math.sin(wk.phase)) * 1.1, 4.5, 3.5);   // trägt etwas über dem Kopf
+    if (wk.state === 'work' && wk.kind === 'fisher' && wk.waterDir) {   // Schnur mit Schwimmer ins Wasser
+      const tx = X + dir * 6.5, ty = Y - 13.5, bob = Math.sin(wk.phase * 0.5) * 0.8, fx = tx + dir * 6, fy = Y + 3 + bob;
+      ctx.strokeStyle = 'rgba(240,240,240,0.85)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx + dir * 4, ty + 3, fx, fy); ctx.stroke();
+      ctx.fillStyle = '#d33'; ctx.beginPath(); ctx.arc(fx, fy, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fx, fy - 0.5, 0.7, Math.PI, 0); ctx.fill();
+    }
+    return;
+  }
   const moving = !['work', 'wait', 'build', 'aim', 'shoot', 'pickup'].includes(wk.state);
   const fake = { u: moving ? 0 : 1, target: moving ? 1 : 1, phase: wk.phase, good: wk.carry ? { type: wk.carry, color: GOODS[wk.carry].color } : null };
   drawCarrier(fake, X, Y, wk.shirt || SHIRTS[wk.kind]);
@@ -161,6 +222,13 @@ function drawArrow(x0, y0, x1, y1, f) {
 }
 // Träger als kleine Figur: Beine, Körper, Kopf; beim Laufen wippt er
 function drawCarrier(c, X, Y, shirt) {
+  const pic = c.good ? 'traeger' : (c.sec && c.sec.path[0] % 2) ? 'buergerin' : 'buerger';
+  if (!shirt && picsReady) {
+    const moving = c.u !== c.target, dir = facing(c, X), bob = moving ? Math.abs(Math.sin(c.phase)) * 1.1 : 0;
+    drawFigure(pic, X, Y, dir, c.phase, moving, false);
+    if (c.good) drawGoodIcon(c.good.type, c.good.color, X + dir * 2.4, Y - bob - 5.6, 5, 4);   // die Ware in der Kiste vor dem Bauch
+    return;
+  }
   const moving = c.u !== c.target, bob = moving ? Math.abs(Math.sin(c.phase)) * 1.2 : 0;
   const leg = moving ? Math.sin(c.phase) * 1.6 : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y, 3.5, 1.4, 0, 0, Math.PI * 2); ctx.fill();
@@ -174,6 +242,13 @@ function drawCarrier(c, X, Y, shirt) {
 }
 // Esel (Abend 12): graubraun, lange Ohren, trägt eine Ware als Packen auf dem Rücken
 function drawDonkey(X, Y, dir, good, phase, moving) {
+  if (picsReady) {
+    const bob = moving ? Math.abs(Math.sin(phase)) * 0.7 : 0, h = 13;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y, 5.5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+    drawPic('donkey', X, Y + 1.3 - bob, h, { flip: dir > 0, rot: moving ? Math.sin(phase) * 0.04 : 0 });   // das Bild schaut nach links
+    if (good) drawGoodIcon(good.type, good.color, X - dir * 1.6, Y - bob - 6.4, 4.8, 3.6);              // Packen auf dem Sattel
+    return;
+  }
   const leg = moving ? Math.sin(phase) * 1.4 : 0, bob = moving ? Math.abs(Math.sin(phase)) * 0.6 : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y, 5.5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#4a4038'; ctx.lineWidth = 1.1;                    // Beine

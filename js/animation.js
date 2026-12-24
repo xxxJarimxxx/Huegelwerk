@@ -89,6 +89,13 @@ function drawStars(e, f) {
 function drawFallingTree(e, f) {
   // erst kippen (beschleunigt), dann liegt er kurz und verblasst
   const tip = Math.min(1, f / 0.45), ang = tip * tip * 1.45 * e.dir, fade = f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3;
+  if (e.i !== undefined && picsReady) {
+    const n = treeKind(e.i), h = picH(n, PIC_SCALE.tree) * treeVar(e.i);
+    drawPic('stumpf', e.X, e.Y + 0.6, picH('stumpf', PIC_SCALE.tree) * 0.9, { alpha: f < 0.8 ? 1 : 1 - (f - 0.8) / 0.2 });   // Baumstumpf bleibt kurz stehen
+    drawPic(n, e.X, e.Y - 1.5, h, { rot: ang, alpha: Math.max(0, fade) });
+    if (f > 0.42 && !e.dusted) { e.dusted = true; addEffect('dust', e.X + h * 0.55 * e.dir, e.Y - 1); }
+    return;
+  }
   const s = 1.15;
   ctx.save(); ctx.globalAlpha = Math.max(0, fade);
   ctx.translate(e.X, e.Y); ctx.rotate(ang);

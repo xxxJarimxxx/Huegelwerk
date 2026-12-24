@@ -216,7 +216,7 @@ function draw() {
         if (wk.state === 'siege') { X -= 7 + (wk.id % 3) * 4; Y += (wk.id % 2) * 3; }   // wartet neben der Flagge
         if (wk.state === 'fight') {
           const hit = Math.sin(wk.phase) * 2;
-          scene.push({ y: Y + 0.5, draw: () => { drawSoldier(wk, X - 5 + hit, Y, wk.soldier, side); drawSoldier({ phase: wk.phase + 1.6 }, X + 5 - hit, Y, wk.enemy, foeSide);
+          scene.push({ y: Y + 0.5, draw: () => { drawSoldier(wk, X - 5 + hit, Y, wk.soldier, side, 1); drawSoldier({ phase: wk.phase + 1.6 }, X + 5 - hit, Y, wk.enemy, foeSide, -1);
             if (Math.sin(wk.phase) > 0.8) { ctx.fillStyle = '#fff6a0'; ctx.beginPath(); ctx.arc(X, Y - 12, 2.2, 0, Math.PI * 2); ctx.fill(); } } });
           continue;
         }

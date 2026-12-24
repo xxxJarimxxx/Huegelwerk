@@ -109,7 +109,7 @@ function waterSide(i) {
 }
 // Sammler: gehen zu einer Fundstelle, arbeiten dort und bringen eine Ware nach Hause
 const GATHER = {
-  woodcutter: { good: 'log', time: 4, find: i => tree[i] >= 1, take: i => { tree[i] = 0; computeSpots(); effectAtTile('fall', ...P(i), { dir: i % 2 ? 1 : -1 }); },
+  woodcutter: { good: 'log', time: 4, find: i => tree[i] >= 1, take: i => { tree[i] = 0; computeSpots(); effectAtTile('fall', ...P(i), { dir: i % 2 ? 1 : -1, i }); },
     going: 'geht zu einem Baum', working: 'fällt einen Baum', none: 'findet keine ausgewachsenen Bäume in der Nähe' },
   fisher: { good: 'fish', time: 6, find: i => isShore(i), take: () => {},
     going: 'geht ans Wasser', working: 'angelt', none: 'findet kein Ufer in der Nähe' },

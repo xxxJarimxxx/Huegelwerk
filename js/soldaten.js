@@ -146,8 +146,19 @@ function drawSoldierSlots(b, bx, by, h, roofH) {
   }
 }
 // Soldat unterwegs: Kittel in Rangfarbe, Helm und Speer
-function drawSoldier(wk, X, Y, rank, side) {
+function drawSoldier(wk, X, Y, rank, side, look) {
   if (rank === undefined) rank = wk.soldier;
+  if (picsReady) {
+    const dir = look || facing(wk, X), moving = !look && wk.state !== 'siege', bob = moving ? Math.abs(Math.sin(wk.phase)) * 1.1 : 0;
+    if (side) {                                                      // Fähnchen hinter dem Rücken: zu welchem Reich er gehört
+      const fx = X - dir * 3.2, top = Y - bob - 21;
+      ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(fx, Y - bob - 6); ctx.lineTo(fx, top); ctx.stroke();
+      ctx.fillStyle = side === 2 ? FOE.color : '#2f6fe0';
+      ctx.beginPath(); ctx.moveTo(fx, top); ctx.lineTo(fx - dir * 5, top + 1.6); ctx.lineTo(fx, top + 3.4); ctx.fill();
+    }
+    drawFigure('soldat' + rank, X, Y, dir, wk.phase, moving, !!look);
+    return;
+  }
   drawCarrier({ u: 0, target: 1, phase: wk.phase, good: null }, X, Y, RANKS[rank].color);
   const bob = Math.abs(Math.sin(wk.phase)) * 1.2;
   ctx.fillStyle = '#8a9098'; ctx.beginPath(); ctx.arc(X, Y - 11 - bob, 2.2, Math.PI, 0); ctx.fill();   // Helm

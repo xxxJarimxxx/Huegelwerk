@@ -5,7 +5,7 @@
 // auf dem Kopf der Träger, auf dem Esel, an den Flaggen, auf der Baustelle, in der Sprechblase
 // „Werkzeug fehlt“ und in Lager, Baukosten und Statistik.
 
-const GOOD_PICS = [];                      // Waren mit Bild (Schlüssel aus GOODS)
+const GOOD_PICS = Object.keys(GOODS);      // Waren mit Bild (Schlüssel aus GOODS) – inzwischen alle
 const goodImg = {};                        // Schlüssel → verkleinertes Bild (Canvas), sobald geladen
 for (const k of GOOD_PICS) {
   const im = new Image();
